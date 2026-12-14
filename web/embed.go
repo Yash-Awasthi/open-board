@@ -7,3 +7,8 @@ import _ "embed"
 //
 //go:embed index.html
 var IndexHTML []byte
+
+// ChatHTML is the plain chat page served at /chat.
+//
+//go:embed chat.html
+var ChatHTML []byte

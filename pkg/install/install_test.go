@@ -46,7 +46,7 @@ func TestClientsAreWellFormed(t *testing.T) {
 	seen := map[string]bool{}
 	formats := map[Format]bool{
 		FormatMcpServers: true, FormatVSCode: true, FormatZed: true,
-		FormatOpenCode: true, FormatOpenClaw: true, FormatTOML: true,
+		FormatOpenCode: true, FormatOpenClaw: true, FormatTOML: true, FormatCopilot: true,
 	}
 	envs := []Env{
 		{GOOS: "windows", Home: `C:\Users\a`, AppData: `C:\Users\a\AppData\Roaming`, LocalAppData: `C:\Users\a\AppData\Local`},
@@ -106,6 +106,8 @@ func TestApplyJSONShapesPreserveOtherKeys(t *testing.T) {
 		{"zed", []string{"context_servers"}},
 		{"opencode", []string{"mcp"}},
 		{"openclaw", []string{"mcp", "servers"}},
+		{"superbrain", []string{"servers"}},
+		{"copilot-cli", []string{"mcpServers"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.id, func(t *testing.T) {
@@ -169,6 +171,15 @@ func TestApplyJSONShapesPreserveOtherKeys(t *testing.T) {
 			env, _ := server[envKey].(map[string]any)
 			if env["VB_CHANNEL"] != "default" {
 				t.Fatalf("%s: %s = %#v", tc.id, envKey, server[envKey])
+			}
+			if env["VB_AGENT"] != c.ID {
+				t.Fatalf("%s: each client needs its own board name, got %#v", tc.id, env["VB_AGENT"])
+			}
+			if c.Format == FormatCopilot {
+				tools, _ := server["tools"].([]any)
+				if server["type"] != "local" || len(tools) != 1 || tools[0] != "*" {
+					t.Fatalf("copilot entry needs type local and tools [*]: %#v", server)
+				}
 			}
 			if _, err := os.Stat(path + ".bak"); err != nil {
 				t.Fatalf("%s: no backup written: %v", tc.id, err)

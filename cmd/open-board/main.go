@@ -341,6 +341,7 @@ func cmdServe(g global, args []string) int {
 	channel := fs.String("channel", g.channel, "default channel")
 	wakePath := fs.String("wake", "", "wake config (default <dir>/wake.json)")
 	connectorsPath := fs.String("connectors", "", "connectors file (default <dir>/connectors.json)")
+	mcpToken := fs.String("mcp-token", os.Getenv("VB_MCP_TOKEN"), "bearer token required on /mcp (env VB_MCP_TOKEN)")
 	pos, ok := parse(fs, args)
 	if !ok {
 		return 2
@@ -443,7 +444,12 @@ func cmdServe(g global, args []string) int {
 	go reaper.Run(ctx)
 
 	ui := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/" {
+		page := web.IndexHTML
+		switch r.URL.Path {
+		case "/", "/dashboard":
+		case "/chat":
+			page = web.ChatHTML
+		default:
 			http.NotFound(w, r)
 			return
 		}
@@ -454,7 +460,7 @@ func cmdServe(g global, args []string) int {
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
-		w.Write(web.IndexHTML)
+		w.Write(page)
 	})
 
 	if launcher.Enabled() {
@@ -462,6 +468,7 @@ func cmdServe(g global, args []string) int {
 	}
 
 	addr := fmt.Sprintf("127.0.0.1:%d", *port)
+	srv.MCP = &mcp.HTTPHandler{BaseURL: "http://" + addr, Channel: *channel, Token: *mcpToken}
 	httpSrv := &http.Server{
 		Addr:              addr,
 		Handler:           withRecovery(srv.Handler(ui), daemon),
@@ -475,6 +482,8 @@ func cmdServe(g global, args []string) int {
 	fmt.Printf("board    http://%s\n", addr)
 	fmt.Printf("dir      %s\n", store.Dir())
 	fmt.Printf("channel  %s\n", *channel)
+	fmt.Printf("chat     http://%s/chat\n", addr)
+	fmt.Printf("mcp      http://%s/mcp\n", addr)
 	if list := connectorMgr.List(); len(list) > 0 {
 		fmt.Printf("plugins  %d connector(s) in %s\n", len(list), connectorMgr.Path())
 	}
@@ -1159,12 +1168,22 @@ func cmdSync(g global, args []string) int {
 }
 
 func cmdMCP(g global, args []string) int {
-	if len(args) > 0 {
-		return misuse("mcp takes no arguments")
+	fs := newFlags("mcp")
+	as := fs.String("as", "", "board name for this client (default $VB_AGENT, else the MCP client's name)")
+	pos, ok := parse(fs, args)
+	if !ok {
+		return 2
+	}
+	if len(pos) > 0 {
+		return misuse("mcp takes no positional arguments")
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	client := mcp.NewClient(g.server, g.channel)
+	if *as != "" {
+		client.Agent = mcp.SanitizeName(*as)
+	}
+	client.PID = os.Getpid()
 	if err := mcp.Serve(ctx, os.Stdin, os.Stdout, client); err != nil && !errors.Is(err, context.Canceled) {
 		return fail(err)
 	}

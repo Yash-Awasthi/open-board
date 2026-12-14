@@ -24,7 +24,9 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	if err := mcp.Serve(ctx, os.Stdin, os.Stdout, mcp.NewClient(server, channel)); err != nil {
+	client := mcp.NewClient(server, channel)
+	client.PID = os.Getpid()
+	if err := mcp.Serve(ctx, os.Stdin, os.Stdout, client); err != nil {
 		fmt.Fprintln(os.Stderr, "mcp-bridge:", err)
 		os.Exit(1)
 	}

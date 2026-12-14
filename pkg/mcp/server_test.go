@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"strings"
 	"testing"
 
@@ -58,6 +59,14 @@ func serve(t *testing.T, broker string, lines ...string) []map[string]any {
 		}
 		responses = append(responses, m)
 	}
+	// Tool calls run concurrently, so answers arrive in any order; match by id.
+	idOf := func(m map[string]any) float64 {
+		if id, ok := m["id"].(float64); ok {
+			return id
+		}
+		return 1e9
+	}
+	sort.SliceStable(responses, func(i, j int) bool { return idOf(responses[i]) < idOf(responses[j]) })
 	return responses
 }
 
@@ -73,7 +82,10 @@ func TestInitializeAndToolsList(t *testing.T) {
 	}
 	init := responses[0]["result"].(map[string]any)
 	if init["protocolVersion"] != "2024-11-05" {
-		t.Fatalf("unexpected initialize: %v", init)
+		t.Fatalf("a client that names no version gets the oldest supported: %v", init)
+	}
+	if !strings.Contains(init["instructions"].(string), "chat_ask") {
+		t.Fatalf("initialize should explain the chat tools: %v", init)
 	}
 	tools := responses[1]["result"].(map[string]any)["tools"].([]any)
 	if len(tools) < 10 {
@@ -114,6 +126,13 @@ func TestToolsCall(t *testing.T) {
 	unknown := responses[2]["result"].(map[string]any)
 	if unknown["isError"] != true {
 		t.Fatalf("an unknown tool should be a tool error: %v", unknown)
+	}
+}
+
+func TestLeadingBOMIsIgnored(t *testing.T) {
+	responses := serve(t, fakeBroker(t).URL, string([]byte{0xEF, 0xBB, 0xBF})+`{"jsonrpc":"2.0","id":1,"method":"ping"}`)
+	if len(responses) != 1 || responses[0]["error"] != nil {
+		t.Fatalf("a BOM before the first message must not break it: %v", responses)
 	}
 }
 

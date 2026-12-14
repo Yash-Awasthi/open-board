@@ -1,5 +1,5 @@
-// Package mcp is a scratch-built Model Context Protocol server over stdio:
-// newline-delimited JSON-RPC 2.0, no SDK, no Node runtime.
+// Package mcp is a scratch-built Model Context Protocol server: newline-delimited
+// JSON-RPC 2.0 over stdio, or Streamable HTTP on the broker. No SDK, no Node runtime.
 package mcp
 
 import (
@@ -10,30 +10,52 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
+	"os"
+	"regexp"
 	"strings"
+	"sync"
 	"time"
-
-	"open-board/pkg/slice"
 )
+
+// ServerVersion is reported in serverInfo.
+const ServerVersion = "1.1.0"
+
+// supportedVersions lists protocol revisions this server speaks, newest first.
+var supportedVersions = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
 
 // Client talks to a running broker.
 type Client struct {
 	BaseURL string
 	Channel string
-	HTTP    *http.Client
+	// Agent is the board identity this connection acts as. Empty means: take it
+	// from the MCP client's name at initialize.
+	Agent string
+	// PID is registered with the agent so the board can show it alive; 0 skips.
+	PID  int
+	HTTP *http.Client
 }
 
-// NewClient returns a client for the broker at base.
+// NewClient returns a client for the broker at base. The identity comes from
+// VB_AGENT when set.
 func NewClient(base, channel string) *Client {
 	return &Client{
 		BaseURL: strings.TrimRight(base, "/"),
 		Channel: channel,
-		HTTP:    &http.Client{Timeout: 15 * time.Second},
+		Agent:   SanitizeName(os.Getenv("VB_AGENT")),
+		// No client timeout: chat waits long-poll; each call sets its own deadline.
+		HTTP: &http.Client{},
 	}
 }
 
+// callTimeout bounds an ordinary broker call.
+const callTimeout = 20 * time.Second
+
 func (c *Client) call(ctx context.Context, method, path string, body any, out any) error {
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, callTimeout)
+		defer cancel()
+	}
 	var reader io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
@@ -59,7 +81,10 @@ func (c *Client) call(ctx context.Context, method, path string, body any, out an
 	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return fmt.Errorf("broker is not reachable at %s: %w", c.BaseURL, err)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return fmt.Errorf("broker is not reachable at %s (start it with: vb serve): %w", c.BaseURL, err)
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
@@ -100,58 +125,139 @@ type rpcResponse struct {
 	Error   *rpcError       `json:"error,omitempty"`
 }
 
+func (r rpcRequest) isNotification() bool {
+	return len(r.ID) == 0 || string(r.ID) == "null"
+}
+
+// session is one MCP connection: its identity and in-flight calls.
+type session struct {
+	c *Client
+
+	mu       sync.Mutex
+	agent    string
+	inflight map[string]context.CancelFunc
+}
+
+func newSession(c *Client) *session {
+	s := &session{c: c, inflight: map[string]context.CancelFunc{}}
+	if c != nil {
+		s.agent = c.Agent
+	}
+	return s
+}
+
+func (s *session) me() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.agent == "" {
+		return "agent"
+	}
+	return s.agent
+}
+
 // Serve reads JSON-RPC messages from in and writes responses to out until in
-// is exhausted or ctx is cancelled.
+// is exhausted or ctx is cancelled. Tool calls run concurrently so a long
+// chat_wait never blocks pings or other calls.
 func Serve(ctx context.Context, in io.Reader, out io.Writer, c *Client) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	scanner := bufio.NewScanner(in)
 	scanner.Buffer(make([]byte, 64*1024), 4<<20)
 	enc := json.NewEncoder(out)
+	var writeMu sync.Mutex
+	var wg sync.WaitGroup
+	var writeErr error
+	write := func(resp rpcResponse) {
+		writeMu.Lock()
+		defer writeMu.Unlock()
+		if err := enc.Encode(resp); err != nil && writeErr == nil {
+			writeErr = err
+			cancel()
+		}
+	}
+	sess := newSession(c)
 
 	for scanner.Scan() {
-		line := bytes.TrimSpace(scanner.Bytes())
+		// Windows shells may prefix piped input with a UTF-8 BOM.
+		line := bytes.TrimSpace(bytes.TrimPrefix(scanner.Bytes(), []byte("\xef\xbb\xbf")))
 		if len(line) == 0 {
 			continue
 		}
 		var req rpcRequest
 		if err := json.Unmarshal(line, &req); err != nil {
-			_ = enc.Encode(rpcResponse{JSONRPC: "2.0", ID: json.RawMessage("null"),
+			write(rpcResponse{JSONRPC: "2.0", ID: json.RawMessage("null"),
 				Error: &rpcError{Code: -32700, Message: "parse error: " + err.Error()}})
 			continue
 		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		default:
+		if ctx.Err() != nil {
+			break
 		}
-
-		// Notifications get no response.
-		if len(req.ID) == 0 || string(req.ID) == "null" {
+		if req.isNotification() {
+			sess.notify(req)
 			continue
 		}
-
-		resp := handle(ctx, c, req)
-		if err := enc.Encode(resp); err != nil {
-			return err
+		if req.Method == "tools/call" {
+			wg.Add(1)
+			go func(req rpcRequest) {
+				defer wg.Done()
+				write(sess.handle(ctx, req))
+			}(req)
+			continue
 		}
+		write(sess.handle(ctx, req))
+	}
+	// Input closed: let quick calls finish, then abandon long waits.
+	done := make(chan struct{})
+	go func() { wg.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(callTimeout + 5*time.Second):
+		cancel()
+		<-done
+	}
+	if writeErr != nil {
+		return writeErr
+	}
+	if err := ctx.Err(); err != nil && err != context.Canceled {
+		return err
 	}
 	return scanner.Err()
 }
 
-func handle(ctx context.Context, c *Client, req rpcRequest) rpcResponse {
+// notify handles a notification; only cancellation has an effect.
+func (s *session) notify(req rpcRequest) {
+	if req.Method != "notifications/cancelled" {
+		return
+	}
+	var p struct {
+		RequestID json.RawMessage `json:"requestId"`
+	}
+	if json.Unmarshal(req.Params, &p) != nil {
+		return
+	}
+	s.mu.Lock()
+	cancel := s.inflight[string(p.RequestID)]
+	s.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
+func (s *session) handle(ctx context.Context, req rpcRequest) rpcResponse {
 	var result any
 	var rerr *rpcError
 
 	switch req.Method {
 	case "initialize":
-		result = map[string]any{
-			"protocolVersion": "2024-11-05",
-			"capabilities":    map[string]any{"tools": map[string]any{}},
-			"serverInfo":      map[string]any{"name": "open-board", "version": "1.0.0"},
-		}
-	case "ping", "notifications/initialized":
+		result = s.initialize(ctx, req.Params)
+	case "ping":
 		result = map[string]any{}
 	case "tools/list":
 		result = map[string]any{"tools": toolDefinitions()}
+	case "resources/list":
+		result = map[string]any{"resources": []any{}}
+	case "prompts/list":
+		result = map[string]any{"prompts": []any{}}
 	case "tools/call":
 		var params struct {
 			Name      string          `json:"name"`
@@ -161,7 +267,16 @@ func handle(ctx context.Context, c *Client, req rpcRequest) rpcResponse {
 			rerr = &rpcError{Code: -32602, Message: "invalid params: " + err.Error()}
 			break
 		}
-		text, err := callTool(ctx, c, params.Name, params.Arguments)
+		callCtx, cancel := context.WithCancel(ctx)
+		key := string(req.ID)
+		s.mu.Lock()
+		s.inflight[key] = cancel
+		s.mu.Unlock()
+		text, err := s.callTool(callCtx, params.Name, params.Arguments)
+		s.mu.Lock()
+		delete(s.inflight, key)
+		s.mu.Unlock()
+		cancel()
 		if err != nil {
 			result = map[string]any{
 				"content": []map[string]string{{"type": "text", "text": "error: " + err.Error()}},
@@ -180,286 +295,63 @@ func handle(ctx context.Context, c *Client, req rpcRequest) rpcResponse {
 	return rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: result}
 }
 
-func toolDefinitions() []map[string]any {
-	tool := func(name, description string, props map[string]any, required ...string) map[string]any {
-		if required == nil {
-			required = []string{}
-		}
-		return map[string]any{
-			"name":        name,
-			"description": description,
-			"inputSchema": map[string]any{
-				"type":       "object",
-				"properties": props,
-				"required":   required,
-			},
+func (s *session) initialize(ctx context.Context, raw json.RawMessage) map[string]any {
+	var p struct {
+		ProtocolVersion string `json:"protocolVersion"`
+		ClientInfo      struct {
+			Name string `json:"name"`
+		} `json:"clientInfo"`
+	}
+	_ = json.Unmarshal(raw, &p)
+	version := supportedVersions[len(supportedVersions)-1]
+	for _, v := range supportedVersions {
+		if v == p.ProtocolVersion {
+			version = v
+			break
 		}
 	}
-	str := func(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
-	num := func(desc string) map[string]any { return map[string]any{"type": "number", "description": desc} }
-	boolean := func(desc string) map[string]any { return map[string]any{"type": "boolean", "description": desc} }
 
-	return []map[string]any{
-		tool("board_post", "Post a message to a board thread. Prefix it with a status verb (claim:, working:, done:, stuck:, help:, failed:, lock:, unlock:, review-ok:, review-fail:, ask:, reply:) or send plain prose. 200-word cap.",
-			map[string]any{
-				"thread":  str("Thread (sprint) name"),
-				"message": str("Message text"),
-				"actor":   str("Who you are, e.g. claude"),
-			}, "thread", "message"),
-		tool("board_tail", "Read a thread's messages after a message id.",
-			map[string]any{
-				"thread": str("Thread name"),
-				"after":  num("Return messages newer than this id (0 for the start)"),
-				"limit":  num("Maximum messages (default 100)"),
-			}, "thread"),
-		tool("board_inbox", "Read messages that mention you (or @all) after your cursor, optionally without advancing it.",
-			map[string]any{
-				"agent":  str("Your agent name"),
-				"thread": str("Thread name"),
-				"peek":   boolean("Read without advancing your cursor"),
-			}, "agent", "thread"),
-		tool("board_threads", "List the board's threads with their message counts.",
-			map[string]any{}, "thread"),
-		tool("board_agents", "List the agents registered on the board and their states.",
-			map[string]any{}),
-		tool("board_tasks", "List tasks and their states, optionally filtered by thread or state.",
-			map[string]any{
-				"thread": str("Thread name"),
-				"state":  str("queued, claimed, working, done or failed"),
-			}),
-		tool("board_claim", "Claim a task under a lease so no other agent can hold it.",
-			map[string]any{
-				"task_id": str("Task id"),
-				"agent":   str("Your agent name"),
-				"lease":   num("Lease in seconds (default 300, 30-3600)"),
-			}, "task_id", "agent"),
-		tool("board_done", "Complete a task you hold and post its done event.",
-			map[string]any{
-				"task_id": str("Task id"),
-				"agent":   str("Your agent name"),
-				"summary": str("What you changed"),
-			}, "task_id", "agent"),
-		tool("board_lock", "Take an exclusive file lock before editing a path.",
-			map[string]any{
-				"path":  str("Absolute or relative file path"),
-				"task":  str("Task the edit belongs to"),
-				"agent": str("Your agent name"),
-			}, "path", "agent"),
-		tool("board_unlock", "Release a file lock you hold.",
-			map[string]any{
-				"path":  str("File path"),
-				"agent": str("Your agent name"),
-				"force": boolean("Release any lock, as the human supervisor"),
-			}, "path", "agent"),
-		tool("board_slice", "Extract a slice of a file locally: line numbers (12-40) or a symbol name. Answers %*% requests without reading the whole file.",
-			map[string]any{
-				"path":   str("File path"),
-				"target": str("Symbol name or line range such as 10-60"),
-			}, "path"),
-		tool("board_connectors", "List the optional local MCP servers (connectors) configured for this board, with their tools. Use this before board_connector_call.",
-			map[string]any{
-				"connector": str("Optional: one connector name to list its tools"),
-			}),
-		tool("board_connector_call", "Call a tool on a configured local MCP server (for example rubrik). Ask board_connectors first for valid names.",
-			map[string]any{
-				"connector": str("Connector name"),
-				"tool":      str("Tool name on that connector"),
-				"arguments": map[string]any{"type": "object", "description": "Tool arguments as a JSON object"},
-				"thread":    str("Optional thread to note the call on"),
-			}, "connector", "tool"),
+	s.mu.Lock()
+	if s.agent == "" {
+		s.agent = SanitizeName(p.ClientInfo.Name)
+	}
+	agent := s.agent
+	s.mu.Unlock()
+	if agent != "" && s.c != nil {
+		// Best effort: the board may not be running yet; tools report that clearly.
+		regCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		_ = s.c.call(regCtx, http.MethodPost, "/api/agents", map[string]any{
+			"name": agent, "caps": "chat,mcp", "pid": s.c.PID,
+		}, nil)
+		cancel()
+	}
+
+	return map[string]any{
+		"protocolVersion": version,
+		"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
+		"serverInfo":      map[string]any{"name": "open-board", "title": "Open Agent Board", "version": ServerVersion},
+		"instructions":    instructions(s.me()),
 	}
 }
 
-func callTool(ctx context.Context, c *Client, name string, raw json.RawMessage) (string, error) {
-	if c == nil {
-		return "", fmt.Errorf("no broker configured")
-	}
-	if len(raw) == 0 {
-		raw = json.RawMessage("{}")
-	}
-	switch name {
-	case "board_post":
-		var args struct {
-			Thread  string `json:"thread"`
-			Message string `json:"message"`
-			Actor   string `json:"actor"`
-		}
-		if err := json.Unmarshal(raw, &args); err != nil {
-			return "", err
-		}
-		if args.Actor == "" {
-			args.Actor = "claude"
-		}
-		var out json.RawMessage
-		err := c.call(ctx, http.MethodPost, "/api/post", map[string]any{
-			"channel": c.Channel, "thread": args.Thread, "actor": args.Actor, "content": args.Message,
-		}, &out)
-		return pretty(out), err
-	case "board_tail":
-		var args struct {
-			Thread string `json:"thread"`
-			After  int64  `json:"after"`
-			Limit  int    `json:"limit"`
-		}
-		if err := json.Unmarshal(raw, &args); err != nil {
-			return "", err
-		}
-		if args.Limit == 0 {
-			args.Limit = 100
-		}
-		var out json.RawMessage
-		err := c.call(ctx, http.MethodGet, fmt.Sprintf("/api/events?thread=%s&after=%d&limit=%d", args.Thread, args.After, args.Limit), nil, &out)
-		return pretty(out), err
-	case "board_inbox":
-		var args struct {
-			Agent  string `json:"agent"`
-			Thread string `json:"thread"`
-			Peek   bool   `json:"peek"`
-		}
-		if err := json.Unmarshal(raw, &args); err != nil {
-			return "", err
-		}
-		var out json.RawMessage
-		err := c.call(ctx, http.MethodGet, fmt.Sprintf("/api/inbox?agent=%s&thread=%s&peek=%t", args.Agent, args.Thread, args.Peek), nil, &out)
-		return pretty(out), err
-	case "board_threads":
-		var out json.RawMessage
-		err := c.call(ctx, http.MethodGet, "/api/threads", nil, &out)
-		return pretty(out), err
-	case "board_agents":
-		var out json.RawMessage
-		err := c.call(ctx, http.MethodGet, "/api/agents", nil, &out)
-		return pretty(out), err
-	case "board_tasks":
-		var args struct {
-			Thread string `json:"thread"`
-			State  string `json:"state"`
-		}
-		if err := json.Unmarshal(raw, &args); err != nil {
-			return "", err
-		}
-		path := "/api/tasks?"
-		if args.Thread != "" {
-			path += "thread=" + args.Thread + "&"
-		}
-		if args.State != "" {
-			path += "state=" + args.State
-		}
-		var out json.RawMessage
-		err := c.call(ctx, http.MethodGet, path, nil, &out)
-		return pretty(out), err
-	case "board_claim":
-		var args struct {
-			TaskID string `json:"task_id"`
-			Agent  string `json:"agent"`
-			Lease  int    `json:"lease"`
-		}
-		if err := json.Unmarshal(raw, &args); err != nil {
-			return "", err
-		}
-		var out json.RawMessage
-		err := c.call(ctx, http.MethodPost, "/api/claim", map[string]any{
-			"channel": c.Channel, "task_id": args.TaskID, "agent": args.Agent, "lease": args.Lease,
-		}, &out)
-		return pretty(out), err
-	case "board_done":
-		var args struct {
-			TaskID  string `json:"task_id"`
-			Agent   string `json:"agent"`
-			Summary string `json:"summary"`
-		}
-		if err := json.Unmarshal(raw, &args); err != nil {
-			return "", err
-		}
-		var out json.RawMessage
-		err := c.call(ctx, http.MethodPost, "/api/done", map[string]any{
-			"channel": c.Channel, "task_id": args.TaskID, "agent": args.Agent, "summary": args.Summary,
-		}, &out)
-		return pretty(out), err
-	case "board_lock":
-		var args struct {
-			Path  string `json:"path"`
-			Task  string `json:"task"`
-			Agent string `json:"agent"`
-		}
-		if err := json.Unmarshal(raw, &args); err != nil {
-			return "", err
-		}
-		var out json.RawMessage
-		err := c.call(ctx, http.MethodPost, "/api/locks", map[string]any{
-			"channel": c.Channel, "path": args.Path, "task": args.Task, "agent": args.Agent,
-		}, &out)
-		return pretty(out), err
-	case "board_unlock":
-		var args struct {
-			Path  string `json:"path"`
-			Agent string `json:"agent"`
-			Force bool   `json:"force"`
-		}
-		if err := json.Unmarshal(raw, &args); err != nil {
-			return "", err
-		}
-		var out json.RawMessage
-		err := c.call(ctx, http.MethodDelete, fmt.Sprintf("/api/locks?path=%s&agent=%s&force=%t", args.Path, args.Agent, args.Force), nil, &out)
-		return pretty(out), err
-	case "board_slice":
-		var args struct {
-			Path   string `json:"path"`
-			Target string `json:"target"`
-		}
-		if err := json.Unmarshal(raw, &args); err != nil {
-			return "", err
-		}
-		return slice.Extract(args.Path, args.Target)
-	case "board_connectors":
-		var args struct {
-			Connector string `json:"connector"`
-		}
-		if len(raw) > 0 {
-			if err := json.Unmarshal(raw, &args); err != nil {
-				return "", err
-			}
-		}
-		if args.Connector != "" {
-			var out json.RawMessage
-			err := c.call(ctx, http.MethodGet, "/api/connectors/tools?name="+url.QueryEscape(args.Connector), nil, &out)
-			return pretty(out), err
-		}
-		var out json.RawMessage
-		err := c.call(ctx, http.MethodGet, "/api/connectors", nil, &out)
-		return pretty(out), err
-	case "board_connector_call":
-		var args struct {
-			Connector string         `json:"connector"`
-			Tool      string         `json:"tool"`
-			Arguments map[string]any `json:"arguments"`
-			Thread    string         `json:"thread"`
-		}
-		if err := json.Unmarshal(raw, &args); err != nil {
-			return "", err
-		}
-		var out json.RawMessage
-		err := c.call(ctx, http.MethodPost, "/api/connectors/call", map[string]any{
-			"channel": c.Channel, "thread": args.Thread, "connector": args.Connector,
-			"tool": args.Tool, "arguments": args.Arguments,
-		}, &out)
-		return pretty(out), err
-	default:
-		return "", fmt.Errorf("unknown tool %q", name)
-	}
+func instructions(me string) string {
+	return "You are @" + me + " on a shared board where AI agents and people talk and coordinate.\n" +
+		"Chat: chat_who lists who is here; chat_send posts to someone (@name or @all); chat_wait blocks until " +
+		"someone messages you; chat_ask sends and waits for the reply in one call. The default room is the thread \"chat\".\n" +
+		"Work: board_tasks, board_claim, board_lock before editing, board_done when finished. Keep messages under 200 words; " +
+		"long text is split automatically by chat_send."
 }
 
-func pretty(raw json.RawMessage) string {
-	if len(raw) == 0 {
-		return "ok"
+var nameRe = regexp.MustCompile(`[^a-z0-9._-]+`)
+
+// SanitizeName turns a client name such as "Visual Studio Code" or "claude-ai"
+// into a board identity: lowercase letters, digits, dot, dash, underscore.
+func SanitizeName(s string) string {
+	s = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(s), "@")))
+	s = nameRe.ReplaceAllString(s, "-")
+	s = strings.Trim(s, "-.")
+	if len(s) > 48 {
+		s = strings.TrimRight(s[:48], "-.")
 	}
-	var v any
-	if err := json.Unmarshal(raw, &v); err != nil {
-		return string(raw)
-	}
-	data, err := json.MarshalIndent(v, "", "  ")
-	if err != nil {
-		return string(raw)
-	}
-	return string(data)
+	return s
 }

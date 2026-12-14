@@ -27,6 +27,8 @@ const (
 	FormatOpenClaw Format = "openclaw"
 	// FormatTOML is [mcp_servers.<name>] (Codex CLI, Grok CLI).
 	FormatTOML Format = "toml"
+	// FormatCopilot is {"mcpServers": {"<name>": {"type": "local", ..., "tools": ["*"]}}}.
+	FormatCopilot Format = "copilot"
 )
 
 // Env is the machine an install targets. Tests set it to a temp directory;
@@ -68,6 +70,16 @@ type Client struct {
 	Markers []func(Env) string
 	// Note is a short caveat shown by `vb install --list`.
 	Note string
+	// Agent is the board name the client acts as; empty means its ID.
+	Agent string
+}
+
+// AgentName is the board identity written into the client's VB_AGENT.
+func (c Client) AgentName() string {
+	if c.Agent != "" {
+		return c.Agent
+	}
+	return c.ID
 }
 
 // Installed reports whether the client appears to be on this machine.
@@ -141,8 +153,11 @@ func Clients() []Client {
 		{
 			ID: "antigravity", Name: "Antigravity (App, IDE, CLI)", Docs: "https://antigravity.google/docs/mcp",
 			Format: FormatMcpServers, Path: homePath(".gemini", "config", "mcp_config.json"),
-			Markers: []func(Env) string{homePath(".gemini", "config"), homePath(".gemini", "antigravity")},
-			Note:    "global ~/.gemini/config/mcp_config.json; workspace file is .agents/mcp_config.json",
+			Markers: []func(Env) string{
+				homePath(".gemini", "config"), homePath(".gemini", "antigravity"),
+				localPath("Programs/antigravity"), appDataDir("Antigravity"),
+			},
+			Note: "global ~/.gemini/config/mcp_config.json; workspace file is .agents/mcp_config.json",
 		},
 		{
 			ID: "cursor", Name: "Cursor", Docs: "https://cursor.com/docs/context/mcp",
@@ -171,6 +186,23 @@ func Clients() []Client {
 			Markers: []func(Env) string{
 				appPath("Code - Insiders/User", "Library/Application Support/Code - Insiders", "Code - Insiders"),
 			},
+		},
+		{
+			ID: "superbrain", Name: "Superbrain IDE", Docs: "https://code.visualstudio.com/docs/copilot/customization/mcp-servers",
+			Format: FormatVSCode,
+			Path: appPath("Superbrain/User/mcp.json", "Library/Application Support/Superbrain/User/mcp.json",
+				"Superbrain/User/mcp.json"),
+			Markers: []func(Env) string{
+				appPath("Superbrain/User", "Library/Application Support/Superbrain", "Superbrain"),
+				localPath("Programs/Superbrain"),
+				homePath(".superbrain"),
+			},
+			Note: "VS Code based; same mcp.json shape as VS Code",
+		},
+		{
+			ID: "copilot-cli", Name: "GitHub Copilot CLI", Docs: "https://docs.github.com/copilot/how-tos/use-copilot-agents/use-copilot-cli",
+			Format: FormatCopilot, Path: homePath(".copilot", "mcp-config.json"),
+			Markers: []func(Env) string{homePath(".copilot"), localPath("copilot")},
 		},
 		{
 			ID: "cline", Name: "Cline (VS Code)", Docs: "https://docs.cline.bot/mcp/configuring-mcp-servers",
@@ -233,8 +265,9 @@ func Clients() []Client {
 				homePath(".config", "opencode"),
 				homePath(".local", "share", "opencode"),
 				appPath("opencode", ".config/opencode", "opencode"),
+				localPath("Programs/ai.opencode.desktop"),
 			},
-			Note: "global config is ~/.config/opencode/opencode.json on every OS",
+			Note: "CLI and OpenCode Desktop share ~/.config/opencode/opencode.json on every OS",
 		},
 		{
 			ID: "openclaw", Name: "OpenClaw", Docs: "https://docs.openclaw.ai/tools/mcp",

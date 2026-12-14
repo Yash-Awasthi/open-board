@@ -54,7 +54,7 @@ func Apply(c Client, e Env, entry Entry, name string, remove, dryRun, force bool
 		raw = "{}"
 	}
 	key := ServerName(name)
-	snippet, err := render(c.Format, key, entry)
+	snippet, err := render(c.Format, key, withIdentity(entry, c))
 	if err != nil {
 		res.Status, res.Detail = "manual", err.Error()
 		return res
@@ -103,6 +103,21 @@ func Apply(c Client, e Env, entry Entry, name string, remove, dryRun, force bool
 	return res
 }
 
+// withIdentity gives each client its own board name (VB_AGENT) so agents in
+// different apps can address each other. An explicit VB_AGENT is kept.
+func withIdentity(en Entry, c Client) Entry {
+	if _, ok := en.Env["VB_AGENT"]; ok {
+		return en
+	}
+	env := make(map[string]string, len(en.Env)+1)
+	for k, v := range en.Env {
+		env[k] = v
+	}
+	env["VB_AGENT"] = c.AgentName()
+	en.Env = env
+	return en
+}
+
 // ServerName is the config key used for the server: the flag, sanitized so it
 // is a valid TOML bare key, defaulting to "open-board".
 func ServerName(name string) string {
@@ -128,7 +143,7 @@ func render(f Format, key string, en Entry) (string, error) {
 	switch f {
 	case FormatTOML:
 		return tomlSection(key, en), nil
-	case FormatMcpServers, FormatVSCode, FormatZed, FormatOpenCode, FormatOpenClaw:
+	case FormatMcpServers, FormatVSCode, FormatZed, FormatOpenCode, FormatOpenClaw, FormatCopilot:
 		obj, err := entryObject(f, en)
 		if err != nil {
 			return "", err
@@ -170,6 +185,8 @@ func entryObject(f Format, en Entry) (map[string]any, error) {
 		return obj, nil
 	case FormatOpenClaw:
 		return withEnv(map[string]any{"command": en.Command, "args": en.Args, "transport": "stdio"}, env), nil
+	case FormatCopilot:
+		return withEnv(map[string]any{"type": "local", "command": en.Command, "args": en.Args, "tools": []string{"*"}}, env), nil
 	}
 	return nil, fmt.Errorf("unknown config format %q", f)
 }

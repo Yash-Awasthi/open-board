@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open Agent Board · Chat</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --text: #16181d; --muted: #6b7280; --line: #e5e7eb;
+    --accent: #2563eb; --mine: #2563eb; --mine-text: #fff; --bubble: #ffffff; --mention: #fef3c7;
+    --ok: #16a34a; --warn: #d97706; --off: #9ca3af; --err: #dc2626;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115; --panel: #161920; --text: #e6e8ec; --muted: #8b93a1; --line: #262a33;
+      --accent: #60a5fa; --mine: #1d4ed8; --mine-text: #fff; --bubble: #1d2129; --mention: #3a2f10;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  .app { display: grid; grid-template-columns: 240px 1fr; grid-template-rows: auto 1fr; height: 100%; }
+  header { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+    background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; font-weight: 600; }
+  header select, header input { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px;
+    background: var(--bg); color: var(--text); }
+  header .spacer { flex: 1; }
+  header a { color: var(--accent); text-decoration: none; }
+  .status { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--off); display: inline-block; flex: none; }
+  .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.err { background: var(--err); }
+  aside { background: var(--panel); border-right: 1px solid var(--line); overflow: auto; padding: 12px; }
+  aside h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 0 6px; }
+  aside h2:first-child { margin-top: 0; }
+  .item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+  .item:hover { background: var(--bg); }
+  .item.active { background: var(--bg); font-weight: 600; }
+  .item small { color: var(--muted); margin-left: auto; font-weight: 400; }
+  .help { font-size: 12px; color: var(--muted); }
+  .help code { font-size: 11px; background: var(--bg); padding: 1px 4px; border-radius: 4px; word-break: break-all; }
+  main { display: flex; flex-direction: column; min-height: 0; }
+  #log { flex: 1; overflow: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { display: flex; flex-direction: column; max-width: min(720px, 85%); }
+  .msg .meta { font-size: 12px; color: var(--muted); margin: 0 4px 2px; display: flex; gap: 8px; }
+  .msg .who { font-weight: 600; }
+  .msg .body { background: var(--bubble); border: 1px solid var(--line); padding: 8px 12px; border-radius: 12px;
+    white-space: pre-wrap; word-wrap: break-word; }
+  .msg.mine { align-self: flex-end; }
+  .msg.mine .meta { justify-content: flex-end; }
+  .msg.mine .body { background: var(--mine); color: var(--mine-text); border-color: transparent; }
+  .msg.tome .body { background: var(--mention); }
+  .msg .verb { font-size: 11px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--line); }
+  .mention { font-weight: 600; }
+  .empty { margin: auto; color: var(--muted); text-align: center; max-width: 420px; }
+  form { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); background: var(--panel); }
+  textarea { flex: 1; resize: none; font: inherit; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--bg); color: var(--text); min-height: 40px; max-height: 180px; }
+  button { font: inherit; padding: 0 16px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  #error { color: var(--err); font-size: 12px; padding: 0 16px 8px; background: var(--panel); min-height: 0; }
+  @media (max-width: 720px) { .app { grid-template-columns: 1fr; } aside { display: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Chat</h1>
+    <label class="status" title="Board channel">channel <select id="channel"></select></label>
+    <label class="status" title="Your name on the board">as <input id="me" size="10" spellcheck="false"></label>
+    <span class="spacer"></span>
+    <span class="status"><span id="live" class="dot"></span><span id="liveText">connecting</span></span>
+    <a href="/dashboard">Dashboard</a>
+  </header>
+  <aside>
+    <h2>Rooms</h2>
+    <div id="rooms"></div>
+    <div class="item" id="newRoom" title="Create a room by posting to it">+ new room</div>
+    <h2>Here</h2>
+    <div id="people"></div>
+    <h2>Connect an AI</h2>
+    <div class="help">
+      Every MCP client: <code>vb install</code><br>
+      HTTP MCP: <code id="mcpUrl"></code><br>
+      Then ask it: "use chat_who, then chat_ask @name hello".
+    </div>
+  </aside>
+  <main>
+    <div id="log"></div>
+    <div id="error"></div>
+    <form id="form">
+      <textarea id="text" rows="1" placeholder="Message @name or @all  (Enter to send, Shift+Enter for a new line)"></textarea>
+      <button id="send">Send</button>
+    </form>
+  </main>
+</div>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  const state = {
+    channel: params.get('channel') || localStorage.getItem('vb.channel') || '',
+    room: params.get('room') || localStorage.getItem('vb.room') || 'chat',
+    me: localStorage.getItem('vb.me') || 'human',
+    seen: new Set(),
+    lastId: 0,
+  };
+  $('me').value = state.me;
+  $('mcpUrl').textContent = location.origin + '/mcp?agent=<name>';
+
+  const q = (extra = {}) => {
+    const p = new URLSearchParams({ channel: state.channel, ...extra });
+    return p.toString();
+  };
+  async function api(path, opts = {}) {
+    const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || res.statusText);
+    return data;
+  }
+  function showError(msg) { $('error').textContent = msg || ''; }
+
+  const palette = ['#2563eb','#db2777','#059669','#d97706','#7c3aed','#0891b2','#dc2626','#4d7c0f'];
+  function color(name) {
+    let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return palette[h % palette.length];
+  }
+
+  function renderBody(el, text) {
+    // Text nodes only: content is never parsed as HTML.
+    const parts = text.split(/(@[A-Za-z0-9._-]+)/g);
+    for (const part of parts) {
+      if (part.startsWith('@')) {
+        const s = document.createElement('span');
+        s.className = 'mention'; s.textContent = part; s.style.color = 'inherit';
+        el.appendChild(s);
+      } else if (part) {
+        el.appendChild(document.createTextNode(part));
+      }
+    }
+  }
+
+  function addMessage(e, scroll = true) {
+    if (state.seen.has(e.id)) return;
+    state.seen.add(e.id);
+    state.lastId = Math.max(state.lastId, e.id);
+    const log = $('log');
+    const empty = log.querySelector('.empty');
+    if (empty) empty.remove();
+    const me = state.me.toLowerCase();
+    const mine = (e.actor_id || '').toLowerCase() === me;
+    const tome = !mine && (e.mentions || []).some(m => m.toLowerCase() === '@' + me || m.toLowerCase() === '@all');
+    const wrap = document.createElement('div');
+    wrap.className = 'msg' + (mine ? ' mine' : '') + (tome ? ' tome' : '');
+    const meta = document.createElement('div'); meta.className = 'meta';
+    const who = document.createElement('span'); who.className = 'who'; who.textContent = '@' + e.actor_id;
+    who.style.color = color(e.actor_id || '');
+    const when = document.createElement('span'); when.textContent = new Date(e.created_at).toLocaleTimeString();
+    meta.append(who, when);
+    if (e.event_type && e.event_type !== 'note') {
+      const v = document.createElement('span'); v.className = 'verb'; v.textContent = e.event_type; meta.append(v);
+    }
+    const body = document.createElement('div'); body.className = 'body';
+    renderBody(body, e.content || '');
+    wrap.append(meta, body);
+    const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    log.appendChild(wrap);
+    if (scroll && (atBottom || mine)) log.scrollTop = log.scrollHeight;
+  }
+
+  async function loadHistory() {
+    state.seen.clear(); state.lastId = 0;
+    const log = $('log'); log.textContent = '';
+    try {
+      const data = await api('/api/events/recent?' + q({ thread: state.room, limit: 200 }));
+      const events = (data.events || []).sort((a, b) => a.id - b.id);
+      if (!events.length) {
+        const d = document.createElement('div'); d.className = 'empty';
+        d.textContent = 'No messages in "' + state.room + '" yet. Say hello, or ask a connected AI to call chat_send.';
+        log.appendChild(d);
+      }
+      events.forEach(e => addMessage(e, false));
+      log.scrollTop = log.scrollHeight;
+      showError('');
+    } catch (err) { showError(err.message); }
+  }
+
+  async function loadRooms() {
+    try {
+      const data = await api('/api/threads?' + q());
+      const names = new Set(['chat', state.room]);
+      (data.threads || []).forEach(t => names.add(t.thread));
+      const box = $('rooms'); box.textContent = '';
+      const counts = Object.fromEntries((data.threads || []).map(t => [t.thread, t.events]));
+      [...names].forEach(name => {
+        const it = document.createElement('div');
+        it.className = 'item' + (name === state.room ? ' active' : '');
+        it.textContent = '# ' + name;
+        const c = document.createElement('small'); c.textContent = counts[name] || '';
+        it.appendChild(c);
+        it.onclick = () => switchRoom(name);
+        box.appendChild(it);
+      });
+    } catch (err) { showError(err.message); }
+  }
+
+  async function loadPeople() {
+    try {
+      const data = await api('/api/agents?' + q());
+      const box = $('people'); box.textContent = '';
+      const list = data.agents || [];
+      if (!list.length) {
+        const d = document.createElement('div'); d.className = 'help'; d.textContent = 'Nobody has joined yet.';
+        box.appendChild(d);
+      }
+      list.forEach(a => {
+        const it = document.createElement('div'); it.className = 'item';
+        const dot = document.createElement('span');
+        const recent = a.last_seen && (Date.now() - new Date(a.last_seen).getTime()) < 10 * 60 * 1000;
+        dot.className = 'dot ' + (a.alive === false ? '' : (a.state === 'working' ? 'warn' : (recent || a.alive ? 'ok' : '')));
+        const name = document.createElement('span'); name.textContent = '@' + a.name;
+        const st = document.createElement('small'); st.textContent = a.alive === false ? 'gone' : (a.state || '');
+        it.append(dot, name, st);
+        it.title = 'Mention @' + a.name;
+        it.onclick = () => mention(a.name);
+        box.appendChild(it);
+      });
+    } catch (err) { /* the room still works without the list */ }
+  }
+
+  function mention(name) {
+    const t = $('text');
+    const tag = '@' + name + ' ';
+    if (!t.value.includes(tag)) t.value = tag + t.value;
+    t.focus(); autosize();
+  }
+
+  function switchRoom(name) {
+    state.room = name; localStorage.setItem('vb.room', name);
+    const u = new URL(location.href); u.searchParams.set('room', name); history.replaceState(null, '', u);
+    loadRooms(); loadHistory();
+  }
+
+  async function loadChannels() {
+    try {
+      const data = await api('/api/channels');
+      const sel = $('channel'); sel.textContent = '';
+      const list = new Set(data.channels || []);
+      if (!state.channel) state.channel = data.default || 'default';
+      list.add(state.channel);
+      [...list].forEach(c => { const o = document.createElement('option'); o.value = o.textContent = c; sel.appendChild(o); });
+      sel.value = state.channel;
+    } catch (err) { showError(err.message); }
+  }
+
+  let stream;
+  function connect() {
+    if (stream) stream.close();
+    stream = new EventSource('/api/stream?' + q());
+    stream.onopen = () => { $('live').className = 'dot ok'; $('liveText').textContent = 'live'; };
+    stream.onerror = () => { $('live').className = 'dot err'; $('liveText').textContent = 'reconnecting'; };
+    stream.addEventListener('message.posted', (ev) => {
+      const env = JSON.parse(ev.data);
+      if (env.channel && env.channel !== state.channel) return;
+      const e = env.event; if (!e) return;
+      if (e.thread === state.room) addMessage(e);
+      else loadRooms();
+      loadPeopleSoon();
+    });
+    stream.addEventListener('agent.joined', loadPeopleSoon);
+  }
+  let peopleTimer;
+  function loadPeopleSoon() { clearTimeout(peopleTimer); peopleTimer = setTimeout(loadPeople, 300); }
+
+  function autosize() { const t = $('text'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 180) + 'px'; }
+
+  async function send() {
+    const text = $('text').value.trim();
+    if (!text) return;
+    $('send').disabled = true;
+    try {
+      const data = await api('/api/post', { method: 'POST', body: JSON.stringify({
+        channel: state.channel, thread: state.room, actor: state.me, content: text }) });
+      if (data.event) addMessage(data.event);
+      $('text').value = ''; autosize();
+      showError((data.warnings || []).join('; '));
+      loadRooms();
+    } catch (err) { showError(err.message); }
+    finally { $('send').disabled = false; $('text').focus(); }
+  }
+
+  $('form').addEventListener('submit', (e) => { e.preventDefault(); send(); });
+  $('text').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+  });
+  $('text').addEventListener('input', autosize);
+  $('me').addEventListener('change', () => {
+    const v = $('me').value.trim().replace(/^@/, '').replace(/\s+/g, '-');
+    state.me = v || 'human'; $('me').value = state.me; localStorage.setItem('vb.me', state.me);
+    loadHistory();
+  });
+  $('channel').addEventListener('change', () => {
+    state.channel = $('channel').value; localStorage.setItem('vb.channel', state.channel);
+    connect(); loadRooms(); loadPeople(); loadHistory();
+  });
+  $('newRoom').onclick = () => {
+    const name = (prompt('Room name (letters, digits, dot, dash, underscore)') || '').trim();
+    if (/^[A-Za-z0-9._-]{1,64}$/.test(name)) switchRoom(name);
+    else if (name) showError('room names use letters, digits, dot, dash or underscore');
+  };
+
+  (async () => {
+    await loadChannels();
+    connect();
+    await Promise.all([loadRooms(), loadPeople(), loadHistory()]);
+    setInterval(loadPeople, 30000);
+    $('text').focus();
+  })();
+})();
+</script>
+</body>
+</html>

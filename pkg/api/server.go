@@ -39,10 +39,34 @@ type Server struct {
 	Supervisor *agents.Supervisor
 	Connectors *connectors.Manager
 	Log        Logger
+	// MCP, when set, serves Streamable HTTP MCP at /mcp.
+	MCP http.Handler
 
 	mu      sync.Mutex
 	clients map[chan string]struct{}
 	now     func() time.Time
+
+	postMu sync.Mutex
+	postCh chan struct{} // closed and replaced on every post; wakes inbox long-polls
+}
+
+// postSignal returns a channel that closes on the next post.
+func (s *Server) postSignal() <-chan struct{} {
+	s.postMu.Lock()
+	defer s.postMu.Unlock()
+	if s.postCh == nil {
+		s.postCh = make(chan struct{})
+	}
+	return s.postCh
+}
+
+func (s *Server) notifyPost() {
+	s.postMu.Lock()
+	defer s.postMu.Unlock()
+	if s.postCh != nil {
+		close(s.postCh)
+	}
+	s.postCh = make(chan struct{})
 }
 
 // NewServer returns a server over a store.
@@ -126,6 +150,9 @@ func (s *Server) Handler(ui http.Handler) http.Handler {
 	mux.HandleFunc("/api/connectors/tools", s.handleConnectorTools)
 	mux.HandleFunc("/api/connectors/call", s.handleConnectorCall)
 	mux.HandleFunc("/api/connectors/presets", s.handleConnectorPresets)
+	if s.MCP != nil {
+		mux.Handle("/mcp", s.MCP)
+	}
 
 	return securityHeaders(mux)
 }
@@ -651,6 +678,7 @@ func (s *Server) handlePost(w http.ResponseWriter, r *http.Request) {
 	_ = d.TouchAgent(actor, agentState)
 
 	s.Broadcast(envelope{Channel: channel, Type: "message.posted", Event: event})
+	s.notifyPost()
 	if taskID != "" {
 		if t, err := d.GetTask(taskID); err == nil {
 			s.Broadcast(envelope{Channel: channel, Type: "task.updated", Task: t})
@@ -698,25 +726,72 @@ func (s *Server) handleInbox(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "agent and thread are required")
 		return
 	}
-	peek := r.URL.Query().Get("peek") == "true" || r.URL.Query().Get("peek") == "1"
-	cursor, err := d.GetCursor(agent, thread)
-	if err != nil {
-		writeBoardErr(w, err)
-		return
+	q := r.URL.Query()
+	peek := q.Get("peek") == "true" || q.Get("peek") == "1"
+	others := q.Get("others") == "true" || q.Get("others") == "1"
+	wait := 0
+	if v := q.Get("wait"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			writeErr(w, http.StatusBadRequest, "wait must be seconds (0-300)")
+			return
+		}
+		wait = min(n, 300)
 	}
-	events, err := d.Mentioned(agent, thread, cursor, 100)
-	if err != nil {
-		writeBoardErr(w, err)
-		return
+	deadline := time.Now().Add(time.Duration(wait) * time.Second)
+
+	var (
+		cursor, next int64
+		events       []db.Event
+	)
+	for {
+		// Take the signal before reading so a post between read and wait is not missed.
+		signal := s.postSignal()
+		var err error
+		cursor, err = d.GetCursor(agent, thread)
+		if err != nil {
+			writeBoardErr(w, err)
+			return
+		}
+		raw, err := d.Mentioned(agent, thread, cursor, 100)
+		if err != nil {
+			writeBoardErr(w, err)
+			return
+		}
+		next = cursor
+		events = events[:0]
+		for _, e := range raw {
+			if e.ID > next {
+				next = e.ID
+			}
+			if others && strings.EqualFold(e.ActorID, agent) {
+				continue
+			}
+			events = append(events, e)
+		}
+		remaining := time.Until(deadline)
+		if len(events) > 0 || remaining <= 0 {
+			break
+		}
+		if !peek && next > cursor {
+			// Only own messages arrived; skip past them so they are not re-read.
+			if err := d.SetCursor(agent, thread, next); err != nil {
+				writeBoardErr(w, err)
+				return
+			}
+		}
+		timer := time.NewTimer(remaining)
+		select {
+		case <-signal:
+			timer.Stop()
+		case <-timer.C:
+		case <-r.Context().Done():
+			timer.Stop()
+			return
+		}
 	}
 	if events == nil {
 		events = []db.Event{}
-	}
-	next := cursor
-	for _, e := range events {
-		if e.ID > next {
-			next = e.ID
-		}
 	}
 	if !peek && next > cursor {
 		if err := d.SetCursor(agent, thread, next); err != nil {
