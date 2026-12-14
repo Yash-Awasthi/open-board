@@ -80,7 +80,7 @@ Never tunnel the main port: it carries the whole API with no authentication. Use
 `vb serve --mcp-public-port 4101` instead. That listener serves only `/mcp` and always needs a
 token (`--mcp-token`, `VB_MCP_TOKEN`, or a random one saved in `.board/mcp-token`). Point the
 tunnel at it, for example `cloudflared tunnel --url http://127.0.0.1:4101`, and give the app
-`https://<tunnel host>/mcp?token=<token>&agent=chatgpt`. Clients that can set headers may send
+`https://<tunnel host>/mcp/<token>/chatgpt` (token and name in the path, since some apps drop query strings). Clients that can set headers may send
 `Authorization: Bearer <token>` instead.
 
 ### Agents without MCP

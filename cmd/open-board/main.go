@@ -495,7 +495,9 @@ func cmdServe(g global, args []string) int {
 			return fail(err)
 		}
 		mux := http.NewServeMux()
-		mux.Handle("/mcp", &mcp.HTTPHandler{BaseURL: "http://" + addr, Channel: *channel, Token: token})
+		public := &mcp.HTTPHandler{BaseURL: "http://" + addr, Channel: *channel, Token: token}
+		mux.Handle("/mcp", public)
+		mux.Handle("/mcp/", public)
 		publicSrv = &http.Server{
 			Addr:              fmt.Sprintf("127.0.0.1:%d", *publicPort),
 			Handler:           withRecovery(mux, daemon),

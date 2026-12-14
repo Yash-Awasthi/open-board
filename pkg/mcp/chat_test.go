@@ -217,6 +217,15 @@ func TestStreamableHTTPToken(t *testing.T) {
 	if r, _ := postMCP(t, ts.URL, "", body, map[string]string{"Authorization": "Bearer s3cret"}); r.StatusCode != 200 {
 		t.Fatalf("valid token should pass, got %d", r.StatusCode)
 	}
+	if r, _ := postMCP(t, ts.URL+"/mcp/s3cret/chatgpt", "", body, nil); r.StatusCode != 200 {
+		t.Fatalf("token in the path should pass, got %d", r.StatusCode)
+	}
+	if r, _ := postMCP(t, ts.URL+"/mcp/wrong/chatgpt", "", body, nil); r.StatusCode != 401 {
+		t.Fatalf("wrong path token should be 401, got %d", r.StatusCode)
+	}
+	if r, _ := postMCP(t, ts.URL+"/mcp?token=", "", body, nil); r.StatusCode != 401 {
+		t.Fatalf("empty token should be 401, got %d", r.StatusCode)
+	}
 }
 
 func TestSanitizeName(t *testing.T) {

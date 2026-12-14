@@ -171,7 +171,7 @@ func cmdUp(g global, args []string) int {
 			return fail(err)
 		}
 		urlFile := filepath.Join(abs, "connector-url.txt")
-		connector := state.PublicURL + "/mcp?token=" + token + "&agent=chatgpt"
+		connector := state.PublicURL + "/mcp/" + token + "/chatgpt"
 		if err := os.WriteFile(urlFile, []byte(connector+"\n"), 0o600); err != nil {
 			return fail(err)
 		}

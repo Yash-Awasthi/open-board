@@ -66,7 +66,21 @@ func (h *HTTPHandler) authorized(r *http.Request) bool {
 	if got == "" {
 		got = r.URL.Query().Get("token")
 	}
+	if got == "" {
+		got, _ = pathParts(r.URL.Path)
+	}
 	return subtle.ConstantTimeCompare([]byte(got), []byte(h.Token)) == 1
+}
+
+// pathParts reads /mcp/<token>[/<agent>], the form for apps whose connector
+// settings drop or mangle query strings.
+func pathParts(p string) (token, agent string) {
+	rest, ok := strings.CutPrefix(p, "/mcp/")
+	if !ok {
+		return "", ""
+	}
+	token, agent, _ = strings.Cut(strings.Trim(rest, "/"), "/")
+	return token, agent
 }
 
 // allowedOrigin blocks DNS-rebinding: browsers may only call from a local page.
@@ -160,10 +174,14 @@ func (h *HTTPHandler) newSession(r *http.Request) *session {
 	if v := q.Get("channel"); v != "" {
 		channel = v
 	}
+	agent := q.Get("agent")
+	if agent == "" {
+		_, agent = pathParts(r.URL.Path)
+	}
 	c := &Client{
 		BaseURL: strings.TrimRight(h.BaseURL, "/"),
 		Channel: channel,
-		Agent:   SanitizeName(q.Get("agent")),
+		Agent:   SanitizeName(agent),
 		HTTP:    &http.Client{},
 	}
 	return newSession(c)
