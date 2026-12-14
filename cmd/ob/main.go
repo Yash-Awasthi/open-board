@@ -558,7 +558,8 @@ func cmdJoin(g global, args []string) int {
 	fs := newFlags("join")
 	name := fs.String("name", "", "agent name")
 	caps := fs.String("caps", "fs:read,fs:write,cmd:run", "capabilities")
-	pid := fs.Int("pid", os.Getpid(), "process id")
+	// Not this process: `ob join` exits at once, which would mark the agent gone.
+	pid := fs.Int("pid", 0, "the agent's long-running process id, for liveness (0 = unknown)")
 	pos, ok := parse(fs, args)
 	if !ok {
 		return 2
