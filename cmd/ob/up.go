@@ -169,16 +169,21 @@ func cmdUp(g global, args []string) int {
 			}
 			fmt.Printf("tunnel   started (pid %d)\n", state.TunnelPID)
 		}
-		token, err := publicToken(abs, os.Getenv("OB_MCP_TOKEN"))
-		if err != nil {
-			return fail(err)
+		// A token from the environment stays there: nothing secret is written to disk.
+		if os.Getenv("OB_MCP_TOKEN") != "" {
+			fmt.Printf("public   %s/mcp/<OB_MCP_TOKEN>/chatgpt (connector URL; token from the environment)\n", state.PublicURL)
+		} else {
+			token, err := publicToken(abs, "")
+			if err != nil {
+				return fail(err)
+			}
+			urlFile := filepath.Join(abs, "connector-url.txt")
+			connector := state.PublicURL + "/mcp/" + token + "/chatgpt"
+			if err := os.WriteFile(urlFile, []byte(connector+"\n"), 0o600); err != nil {
+				return fail(err)
+			}
+			fmt.Printf("public   %s/mcp (connector URL with token in %s)\n", state.PublicURL, urlFile)
 		}
-		urlFile := filepath.Join(abs, "connector-url.txt")
-		connector := state.PublicURL + "/mcp/" + token + "/chatgpt"
-		if err := os.WriteFile(urlFile, []byte(connector+"\n"), 0o600); err != nil {
-			return fail(err)
-		}
-		fmt.Printf("public   %s/mcp (connector URL with token in %s)\n", state.PublicURL, urlFile)
 	}
 	if err := writeUpState(abs, state); err != nil {
 		return fail(err)

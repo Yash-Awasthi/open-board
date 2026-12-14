@@ -35,8 +35,8 @@ resolve() {
   return 1
 }
 
-# 1. Project markdown lives in docs/; the root keeps only README.md.
-stray="$(find . -maxdepth 1 -type f \( -name '*.md' -o -name '*.txt' \) -not -name 'README.md' -print)"
+# 1. Project markdown lives in docs/; the root keeps only README.md and AI-INSTALL.md.
+stray="$(find . -maxdepth 1 -type f \( -name '*.md' -o -name '*.txt' \) -not -name 'README.md' -not -name 'AI-INSTALL.md' -print)"
 if [ -n "$stray" ]; then
   echo "FAIL  project documents outside docs/:"
   echo "$stray"

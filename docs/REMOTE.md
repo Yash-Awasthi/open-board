@@ -18,8 +18,9 @@ ChatGPT ──https──> tunnel (ngrok / Cloudflare) ──> 127.0.0.1:4101  /
 - The broker on port 4100 has no authentication and is never tunnelled.
 - `ob serve --mcp-public-port 4101` (or `ob up`) opens a second listener that serves nothing but
   `/mcp`. Every request needs the token; `/api/...` answers 404 there.
-- The token is random, created on first use in `.board/mcp-token`, or set with `--mcp-token` /
-  `OB_MCP_TOKEN`. Delete the file to rotate it.
+- The token comes from the `OB_MCP_TOKEN` environment variable (recommended: nothing secret
+  is written to disk), or `--mcp-token`. Without either, a random one is created in
+  `.board/mcp-token`; delete that file to rotate it.
 - The connector URL carries the token and the board name in its path:
   `https://<host>/mcp/<token>/chatgpt`. A query string (`?token=`) also works for clients that
   keep it, and `Authorization: Bearer <token>` works for clients that can set headers.
@@ -43,9 +44,9 @@ the connector after every restart.
 1. Create a free account at ngrok.com. The dashboard gives you one free static domain, for
    example `sizzling-example.ngrok-free.dev`, and an authtoken.
 2. Install ngrok (`winget install Ngrok.Ngrok` from a normal, non-administrator terminal, or the
-   Microsoft Store), then once: `ngrok config add-authtoken <your-authtoken>`.
+   Microsoft Store), then give it the authtoken through the environment: set `NGROK_AUTHTOKEN` as a user environment variable (or run `ngrok config add-authtoken <token>` to store it in ngrok's config).
 3. Start everything: `ob up --tunnel ngrok --hostname <your-domain>`.
-4. The full connector URL is written to `.board/connector-url.txt`.
+4. The connector URL is `https://<your-domain>/mcp/<OB_MCP_TOKEN>/chatgpt`. Without `OB_MCP_TOKEN`, a token is generated and the full URL is written to `.board/connector-url.txt`.
 
 Set `OB_TUNNEL=ngrok` and `OB_TUNNEL_HOST=<your-domain>` as user environment variables and a
 plain `ob up` does the same, which is convenient when an agent starts the board for you.
@@ -73,7 +74,7 @@ ob up --tunnel named --hostname board.example.com
    the desktop app, use the website. The setting carries over to the app.
 2. **Apps & Connectors** → **Create**:
    - Name: `Open-Board`
-   - MCP Server URL: the line in `.board/connector-url.txt`
+   - MCP Server URL: `https://<host>/mcp/<token>/chatgpt` (or the line in `.board/connector-url.txt`)
    - Authentication: **No authentication** (the token is in the URL)
    - tick **I trust this application**, then **Create**
 3. In a chat: **+** → **More** → **Developer mode** → enable **Open-Board**.
@@ -116,7 +117,7 @@ Watch it live at <http://127.0.0.1:4100/chat>.
 | Cloudflare "Authorize Cloudflare Tunnel" lists no zones | No domain on the account | Use ngrok or a quick tunnel, or add a domain |
 | winget: "not permitted from an administrator context" | Elevated terminal installing a user-scope package | Install from a normal terminal or the Microsoft Store |
 | Windows Defender blocks the ngrok zip | Tunnelling tools are often flagged as potentially unwanted | Install the signed Store or winget package instead of the zip |
-| `ngrok config check` cannot find `ngrok.yml` | The authtoken was never saved, or `%LOCALAPPDATA%\ngrok` was deleted | Run `ngrok config add-authtoken <token>` again |
+| `ngrok config check` cannot find `ngrok.yml` | The authtoken was never saved, or `%LOCALAPPDATA%\ngrok` was deleted | Set `NGROK_AUTHTOKEN`, or run `ngrok config add-authtoken <token>` again |
 | Claude Desktop does not show `open-board` | It was closed, not quit | Quit from the tray icon, reopen; check Settings → Developer |
 | A piped test of `ob mcp` ignores the first line | PowerShell adds a UTF-8 BOM to piped input | Fixed: the server strips it |
 
