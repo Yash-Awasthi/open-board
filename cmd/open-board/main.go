@@ -453,11 +453,15 @@ func cmdServe(g global, args []string) int {
 	go reaper.Run(ctx)
 
 	ui := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		page := web.IndexHTML
+		page, kind := web.IndexHTML, "text/html; charset=utf-8"
 		switch r.URL.Path {
 		case "/", "/dashboard":
 		case "/chat":
 			page = web.ChatHTML
+		case "/assets/ui.css":
+			page, kind = web.UICSS, "text/css; charset=utf-8"
+		case "/assets/ui.js":
+			page, kind = web.UIJS, "text/javascript; charset=utf-8"
 		default:
 			http.NotFound(w, r)
 			return
@@ -467,7 +471,7 @@ func cmdServe(g global, args []string) int {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Content-Type", kind)
 		w.Header().Set("Cache-Control", "no-store")
 		w.Write(page)
 	})

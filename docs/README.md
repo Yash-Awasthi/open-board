@@ -9,6 +9,7 @@ entry point and the code. Every file in this folder is indexed below.
 | [`mission.txt`](mission.txt) | Acceptance mission: what "done" means for this repository. | Active |
 | [`SRS_Agent_Board_v3.0.md`](SRS_Agent_Board_v3.0.md) | Authoritative requirements (FR-1..FR-7, ABP/1.0 protocol). | Active |
 | [`INSTALL.md`](INSTALL.md) | One-command install of the MCP server into every client, client table, troubleshooting. | Active |
+| [`REMOTE.md`](REMOTE.md) | ChatGPT and other web connectors: tunnels (ngrok, Cloudflare), the token-only public port, test prompts, troubleshooting. | Active |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | System architecture, file layout, credentials, snapshot format. | Active |
 | [`PLAN.md`](PLAN.md) | Phase 6 delivery: real-agent harness, Mission Control inspector, evidence, external-only checks. | Complete |
 | [`PLAN-CONNECTORS.md`](PLAN-CONNECTORS.md) | Small, local, optional connectors: call any stdio MCP server on this machine (Rubrik is one preset). | Draft |

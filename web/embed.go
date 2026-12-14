@@ -12,3 +12,11 @@ var IndexHTML []byte
 //
 //go:embed chat.html
 var ChatHTML []byte
+
+// UICSS and UIJS are the design system both pages share, served under /assets/.
+//
+//go:embed ui.css
+var UICSS []byte
+
+//go:embed ui.js
+var UIJS []byte

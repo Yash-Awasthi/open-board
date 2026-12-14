@@ -153,6 +153,8 @@ func cmdUp(g global, args []string) int {
 			time.Sleep(150 * time.Millisecond)
 		}
 		state.ServePID = pid
+		// Saved at once so `vb down` can stop it even if this command is killed later.
+		_ = writeUpState(abs, state)
 		fmt.Printf("broker   started (pid %d) on 127.0.0.1:%d\n", pid, *port)
 	}
 
@@ -160,8 +162,9 @@ func cmdUp(g global, args []string) int {
 		if state.TunnelPID > 0 && agents.Alive(state.TunnelPID) && state.Tunnel == *tunnel && state.PublicURL != "" {
 			fmt.Printf("tunnel   already running (pid %d)\n", state.TunnelPID)
 		} else {
-			if err := startTunnel(&state, *tunnel, *name, *hostname); err != nil {
-				_ = writeUpState(abs, state)
+			err := startTunnel(&state, *tunnel, *name, *hostname)
+			_ = writeUpState(abs, state)
+			if err != nil {
 				return fail(err)
 			}
 			fmt.Printf("tunnel   started (pid %d)\n", state.TunnelPID)
