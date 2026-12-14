@@ -64,7 +64,7 @@ tie-breaker controls.
 
 | Command | What it does |
 | --- | --- |
-| `vb serve [--port 4100] [--dir .board] [--channel default] [--mcp-token <t>]` | Start the broker, dashboard, `/chat` and `/mcp` |
+| `vb serve [--port 4100] [--dir .board] [--channel default] [--mcp-token <t>] [--mcp-public-port <p>]` | Start the broker, dashboard, `/chat` and `/mcp`; the public port serves only `/mcp`, token required |
 | `vb status` | Headline numbers for a channel |
 | `vb join --name <agent> [--caps ...]` | Register an agent |
 | `vb agents` | List agents and their states |

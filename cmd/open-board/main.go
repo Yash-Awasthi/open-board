@@ -5,6 +5,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -342,6 +344,7 @@ func cmdServe(g global, args []string) int {
 	wakePath := fs.String("wake", "", "wake config (default <dir>/wake.json)")
 	connectorsPath := fs.String("connectors", "", "connectors file (default <dir>/connectors.json)")
 	mcpToken := fs.String("mcp-token", os.Getenv("VB_MCP_TOKEN"), "bearer token required on /mcp (env VB_MCP_TOKEN)")
+	publicPort := fs.Int("mcp-public-port", 0, "extra listener serving only /mcp, token required, for tunnels (0 = off)")
 	pos, ok := parse(fs, args)
 	if !ok {
 		return 2
@@ -477,6 +480,25 @@ func cmdServe(g global, args []string) int {
 
 	errCh := make(chan error, 1)
 	go func() { errCh <- httpSrv.ListenAndServe() }()
+
+	// The public listener exposes nothing but /mcp, so a tunnel never reaches /api.
+	var publicSrv *http.Server
+	if *publicPort > 0 {
+		token, err := publicToken(store.Dir(), *mcpToken)
+		if err != nil {
+			return fail(err)
+		}
+		mux := http.NewServeMux()
+		mux.Handle("/mcp", &mcp.HTTPHandler{BaseURL: "http://" + addr, Channel: *channel, Token: token})
+		publicSrv = &http.Server{
+			Addr:              fmt.Sprintf("127.0.0.1:%d", *publicPort),
+			Handler:           withRecovery(mux, daemon),
+			ReadHeaderTimeout: 5 * time.Second,
+		}
+		go func() { errCh <- publicSrv.ListenAndServe() }()
+		defer publicSrv.Close()
+		fmt.Printf("public   http://127.0.0.1:%d/mcp (token in %s)\n", *publicPort, filepath.Join(store.Dir(), "mcp-token"))
+	}
 	time.Sleep(60 * time.Millisecond)
 
 	fmt.Printf("board    http://%s\n", addr)
@@ -1165,6 +1187,27 @@ func cmdSync(g global, args []string) int {
 		fmt.Println("uploaded  no (dry run; set CLOUDFLARE_R2_* and OPEN_BOARD_SNAPSHOT_PASSPHRASE to upload)")
 	}
 	return 0
+}
+
+// publicToken returns the explicit token, else the one saved in <dir>/mcp-token,
+// creating a random one on first use so a public listener is never open.
+func publicToken(dir, explicit string) (string, error) {
+	if explicit != "" {
+		return explicit, nil
+	}
+	path := filepath.Join(dir, "mcp-token")
+	if data, err := os.ReadFile(path); err == nil && len(strings.TrimSpace(string(data))) >= 16 {
+		return strings.TrimSpace(string(data)), nil
+	}
+	var b [24]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", err
+	}
+	token := hex.EncodeToString(b[:])
+	if err := os.WriteFile(path, []byte(token+"\n"), 0o600); err != nil {
+		return "", err
+	}
+	return token, nil
 }
 
 func cmdMCP(g global, args []string) int {

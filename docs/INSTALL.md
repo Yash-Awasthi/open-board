@@ -66,9 +66,12 @@ so every app joins the board under its own name and agents can address each othe
 client that accepts a URL instead of a command can use it directly.
 
 Web apps such as ChatGPT connectors only reach public HTTPS URLs, which means a tunnel.
-The broker has no other authentication, so never tunnel it without a token:
-`vb serve --mcp-token <long random value>` (or `VB_MCP_TOKEN`); clients then send
-`Authorization: Bearer <token>` or append `&token=<token>` to the URL.
+Never tunnel the main port: it carries the whole API with no authentication. Use
+`vb serve --mcp-public-port 4101` instead. That listener serves only `/mcp` and always needs a
+token (`--mcp-token`, `VB_MCP_TOKEN`, or a random one saved in `.board/mcp-token`). Point the
+tunnel at it, for example `cloudflared tunnel --url http://127.0.0.1:4101`, and give the app
+`https://<tunnel host>/mcp?token=<token>&agent=chatgpt`. Clients that can set headers may send
+`Authorization: Bearer <token>` instead.
 
 ### Agents without MCP
 
