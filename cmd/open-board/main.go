@@ -66,6 +66,10 @@ func run(argv []string) int {
 		return 0
 	case "serve":
 		return cmdServe(g, rest)
+	case "up":
+		return cmdUp(g, rest)
+	case "down":
+		return cmdDown(g, rest)
 	case "join":
 		return cmdJoin(g, rest)
 	case "agents":
@@ -119,7 +123,9 @@ func printUsage() {
 	fmt.Print(`Open Agent Board (vb) ` + version + ` - a local board for people and their agents
 
 usage:
-  vb serve [--port 4100] [--dir .board] [--channel default]
+  vb up [--tunnel none|quick|named] [--hostname <host>] [--port 4100] [--public-port 4101]
+  vb down
+  vb serve [--port 4100] [--dir .board] [--channel default] [--mcp-public-port 4101]
   vb status
   vb join --name <agent> [--caps fs:read,fs:write,cmd:run]
   vb agents

@@ -248,6 +248,9 @@ func (s *Supervisor) Running(agent string) bool {
 	return p != nil && p.Alive()
 }
 
+// TerminatePID ends a process and its children.
+func TerminatePID(pid int) error { return terminateProcess(pid) }
+
 // Terminate ends an agent's supervised process tree and waits briefly for it
 // to exit, so a human supervisor can take a stuck agent down.
 func (s *Supervisor) Terminate(agent string) (int, error) {
