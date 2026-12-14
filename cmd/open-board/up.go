@@ -104,9 +104,9 @@ func cmdUp(g global, args []string) int {
 	port := fs.Int("port", 4100, "local broker port")
 	publicPort := fs.Int("public-port", 4101, "port serving only /mcp, token required")
 	dir := fs.String("dir", ".board", "board directory")
-	tunnel := fs.String("tunnel", "none", "none, quick (random trycloudflare.com URL) or named")
+	tunnel := fs.String("tunnel", envOr("VB_TUNNEL", "none"), "none, quick (random trycloudflare.com URL), named (cloudflare) or ngrok (env VB_TUNNEL)")
 	name := fs.String("tunnel-name", "open-board", "named tunnel to run")
-	hostname := fs.String("hostname", "", "public hostname routed to the named tunnel")
+	hostname := fs.String("hostname", os.Getenv("VB_TUNNEL_HOST"), "fixed public hostname for named or ngrok (env VB_TUNNEL_HOST)")
 	pos, ok := parse(fs, args)
 	if !ok {
 		return 2
@@ -116,12 +116,12 @@ func cmdUp(g global, args []string) int {
 	}
 	switch *tunnel {
 	case "none", "quick":
-	case "named":
+	case "named", "ngrok":
 		if *hostname == "" {
-			return misuse("--tunnel named needs --hostname, the DNS name routed to the tunnel")
+			return misuse("--tunnel " + *tunnel + " needs --hostname, the fixed public domain")
 		}
 	default:
-		return misuse("--tunnel is none, quick or named")
+		return misuse("--tunnel is none, quick, named or ngrok")
 	}
 	abs, err := filepath.Abs(*dir)
 	if err != nil {
@@ -187,12 +187,32 @@ func cmdUp(g global, args []string) int {
 }
 
 func startTunnel(state *upState, kind, name, hostname string) error {
+	logPath := filepath.Join(state.Dir, "tunnel.log")
+	origin := fmt.Sprintf("http://127.0.0.1:%d", state.PublicPort)
+	host := strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(hostname, "https://"), "http://"), "/")
+	if kind == "ngrok" {
+		exe, err := exec.LookPath("ngrok")
+		if err != nil {
+			return errors.New("ngrok not found on PATH; install it and run: ngrok config add-authtoken <token>")
+		}
+		args := []string{"http", origin, "--url", "https://" + host, "--log", logPath, "--log-format", "logfmt"}
+		pid, err := startDetached(exe, args, filepath.Join(state.Dir, "tunnel.out"))
+		if err != nil {
+			return fmt.Errorf("start ngrok: %w", err)
+		}
+		state.TunnelPID, state.Tunnel, state.PublicURL = pid, kind, "https://"+host
+		// ngrok exits at once on a bad token or a domain it does not own.
+		time.Sleep(3 * time.Second)
+		if !agents.Alive(pid) {
+			state.TunnelPID, state.PublicURL = 0, ""
+			return fmt.Errorf("ngrok stopped right away; see %s and %s", logPath, filepath.Join(state.Dir, "tunnel.out"))
+		}
+		return nil
+	}
 	exe, err := findCloudflared()
 	if err != nil {
 		return err
 	}
-	logPath := filepath.Join(state.Dir, "tunnel.log")
-	origin := fmt.Sprintf("http://127.0.0.1:%d", state.PublicPort)
 	var args []string
 	if kind == "quick" {
 		// A fresh log so the URL found below is this run's, not an old one.
@@ -207,7 +227,7 @@ func startTunnel(state *upState, kind, name, hostname string) error {
 	}
 	state.TunnelPID, state.Tunnel, state.PublicURL = pid, kind, ""
 	if kind == "named" {
-		state.PublicURL = "https://" + strings.TrimPrefix(strings.TrimPrefix(hostname, "https://"), "http://")
+		state.PublicURL = "https://" + host
 		return nil
 	}
 	deadline := time.Now().Add(30 * time.Second)

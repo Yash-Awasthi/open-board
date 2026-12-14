@@ -71,7 +71,10 @@ The short way: `vb up --tunnel quick` starts the broker and the tunnel in the ba
 `.board/connector-url.txt`. `vb down` stops both. A quick tunnel gets a new random URL each
 time. For a fixed one, add a domain to Cloudflare, run `cloudflared tunnel login`,
 `cloudflared tunnel create open-board` and `cloudflared tunnel route dns open-board
-board.example.com`, then use `vb up --tunnel named --hostname board.example.com`.
+board.example.com`, then use `vb up --tunnel named --hostname board.example.com`. With no domain, a free ngrok
+account gives one fixed `*.ngrok-free.dev` domain: run `ngrok config add-authtoken <token>` once,
+then `vb up --tunnel ngrok --hostname <your-domain>`. `VB_TUNNEL` and `VB_TUNNEL_HOST` set the
+same defaults, so agents can run a plain `vb up`.
 
 Never tunnel the main port: it carries the whole API with no authentication. Use
 `vb serve --mcp-public-port 4101` instead. That listener serves only `/mcp` and always needs a

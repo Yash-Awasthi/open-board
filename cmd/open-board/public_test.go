@@ -39,6 +39,9 @@ func TestUpRejectsBadTunnelFlags(t *testing.T) {
 	if code := cmdUp(g, []string{"--tunnel", "named", "--dir", t.TempDir()}); code != 2 {
 		t.Fatalf("named tunnel without --hostname should be misuse, got %d", code)
 	}
+	if code := cmdUp(g, []string{"--tunnel", "ngrok", "--hostname", "", "--dir", t.TempDir()}); code != 2 {
+		t.Fatalf("ngrok tunnel without --hostname should be misuse, got %d", code)
+	}
 }
 
 func TestDownWithNothingRunning(t *testing.T) {
