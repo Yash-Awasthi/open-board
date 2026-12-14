@@ -73,8 +73,8 @@ func TestInstallWritesOnlyTheRequestedClient(t *testing.T) {
 	env := homeEnv(t, ".cursor", ".codex")
 	cursor, _ := install.Lookup("cursor")
 	res := install.Apply(cursor, env, install.Entry{
-		Command: "/usr/local/bin/vb", Args: []string{"mcp"},
-		Env: map[string]string{"VB_URL": "http://127.0.0.1:4100", "VB_CHANNEL": "default"},
+		Command: "/usr/local/bin/ob", Args: []string{"mcp"},
+		Env: map[string]string{"OB_URL": "http://127.0.0.1:4100", "OB_CHANNEL": "default"},
 	}, "open-board", false, false, false)
 	if res.Status != "written" {
 		t.Fatalf("status %q detail %q", res.Status, res.Detail)

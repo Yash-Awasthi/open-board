@@ -22,7 +22,7 @@ Section 3 lists the ideas we borrow from Board. Sections 11 and 12 record the te
 - Channels, threads, messages, labels, reactions.
 - Tasks with a claim lease, so two agents never hold one task.
 - One ordered event log per board, with `tail`, `wait`, and watchers.
-- Agent names via `--as`, a local backend (`serve` on 127.0.0.1:4100), an inspector web UI, an HTTP API and CLI (`vb`).
+- Agent names via `--as`, a local backend (`serve` on 127.0.0.1:4100), an inspector web UI, an HTTP API and CLI (`ob`).
 - Board itself is TypeScript on Node, which we do not depend on.
 
 ## 4. Actors
@@ -75,7 +75,7 @@ Section 3 lists the ideas we borrow from Board. Sections 11 and 12 record the te
 - **Consistent:** single writer per board, monotonic IDs, atomic claims and locks.
 - **Cheap in tokens:** idle agents cost nothing, messages are capped, reads are filtered.
 - **Extensible:** adding an agent means registering a name and tags.
-- **Interface:** local HTTP and the `vb` CLI. MCP is not used.
+- **Interface:** local HTTP and the `ob` CLI. MCP is not used.
 
 ## 7. Assumptions and constraints
 

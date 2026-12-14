@@ -105,7 +105,7 @@
   function initTheme() {
     const forced = new URLSearchParams(location.search).get("theme");
     if (forced === "light" || forced === "dark") { document.documentElement.dataset.theme = forced; return; }
-    const saved = localStorage.getItem("vb.theme");
+    const saved = localStorage.getItem("ob.theme");
     const prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
     document.documentElement.dataset.theme = saved || (prefersLight ? "light" : "dark");
   }
@@ -113,7 +113,7 @@
   function toggleTheme() {
     const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
     document.documentElement.dataset.theme = next;
-    localStorage.setItem("vb.theme", next);
+    localStorage.setItem("ob.theme", next);
     return next;
   }
 

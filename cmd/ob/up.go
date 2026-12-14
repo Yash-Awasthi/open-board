@@ -16,7 +16,7 @@ import (
 	"open-board/pkg/agents"
 )
 
-// upState records what `vb up` started so `vb down` stops exactly that.
+// upState records what `ob up` started so `ob down` stops exactly that.
 type upState struct {
 	Dir        string `json:"dir"`
 	Port       int    `json:"port"`
@@ -104,9 +104,9 @@ func cmdUp(g global, args []string) int {
 	port := fs.Int("port", 4100, "local broker port")
 	publicPort := fs.Int("public-port", 4101, "port serving only /mcp, token required")
 	dir := fs.String("dir", ".board", "board directory")
-	tunnel := fs.String("tunnel", envOr("VB_TUNNEL", "none"), "none, quick (random trycloudflare.com URL), named (cloudflare) or ngrok (env VB_TUNNEL)")
+	tunnel := fs.String("tunnel", envOr("OB_TUNNEL", "none"), "none, quick (random trycloudflare.com URL), named (cloudflare) or ngrok (env OB_TUNNEL)")
 	name := fs.String("tunnel-name", "open-board", "named tunnel to run")
-	hostname := fs.String("hostname", os.Getenv("VB_TUNNEL_HOST"), "fixed public hostname for named or ngrok (env VB_TUNNEL_HOST)")
+	hostname := fs.String("hostname", os.Getenv("OB_TUNNEL_HOST"), "fixed public hostname for named or ngrok (env OB_TUNNEL_HOST)")
 	pos, ok := parse(fs, args)
 	if !ok {
 		return 2
@@ -153,7 +153,7 @@ func cmdUp(g global, args []string) int {
 			time.Sleep(150 * time.Millisecond)
 		}
 		state.ServePID = pid
-		// Saved at once so `vb down` can stop it even if this command is killed later.
+		// Saved at once so `ob down` can stop it even if this command is killed later.
 		_ = writeUpState(abs, state)
 		fmt.Printf("broker   started (pid %d) on 127.0.0.1:%d\n", pid, *port)
 	}
@@ -169,7 +169,7 @@ func cmdUp(g global, args []string) int {
 			}
 			fmt.Printf("tunnel   started (pid %d)\n", state.TunnelPID)
 		}
-		token, err := publicToken(abs, os.Getenv("VB_MCP_TOKEN"))
+		token, err := publicToken(abs, os.Getenv("OB_MCP_TOKEN"))
 		if err != nil {
 			return fail(err)
 		}
@@ -278,7 +278,7 @@ func cmdDown(g global, args []string) int {
 	state.ServePID, state.TunnelPID, state.PublicURL = 0, 0, ""
 	_ = writeUpState(abs, state)
 	if stopped == 0 {
-		fmt.Println("nothing started by vb up is running")
+		fmt.Println("nothing started by ob up is running")
 		if state.Port > 0 && healthy(state.Port) {
 			fmt.Printf("a broker still answers on port %d; it was started some other way\n", state.Port)
 		}

@@ -1,6 +1,6 @@
 # plan.md — connectors: any local MCP server, optional
 
-**Status:** implemented (`pkg/connectors`, `pkg/api/connectors.go`, `cmd/open-board/connectors.go`).
+**Status:** implemented (`pkg/connectors`, `pkg/api/connectors.go`, `cmd/ob/connectors.go`).
 The board stays exactly what it is today. A *connector* is just another MCP server running on
 this machine that the board can call. Rubrik is one preset, not a dependency. Nothing here is
 Rubrik-specific code.
@@ -34,8 +34,8 @@ Rubrik-specific code.
 - Adding a connector is one command:
 
 ```bash
-vb connector add github npx -y @modelcontextprotocol/server-github
-vb connector add rubrik --preset rubrik     # fills command + deny list
+ob connector add github npx -y @modelcontextprotocol/server-github
+ob connector add rubrik --preset rubrik     # fills command + deny list
 ```
 
 Presets are a small table in code (`rubrik`, and room for more). A preset only supplies a
@@ -48,7 +48,7 @@ default command and a deny list; you can always edit the JSON by hand instead.
 | `pkg/connectors/stdio.go` | ~200 lines | start a child, `initialize`, `tools/list`, `tools/call`, timeout, kill on close |
 | `pkg/connectors/connectors.go` | ~200 lines | load `connectors.json`, lazy start, tool cache, deny list, idle stop |
 | `pkg/connectors/presets.go` | ~40 lines | `rubrik` preset (command + deny list) only |
-| `vb connector` CLI | ~120 lines | `add`, `remove`, `list`, `tools`, `call` |
+| `ob connector` CLI | ~120 lines | `add`, `remove`, `list`, `tools`, `call` |
 | API + MCP tools | ~120 lines | `GET /api/connectors`, `POST /api/connectors/call`, `board_connectors`, `board_connector_call` |
 | tests | ~200 lines | stub stdio server: handshake, list, call, deny, error, timeout, idle stop |
 
@@ -57,7 +57,7 @@ No new Go dependencies. About 700–800 lines including tests.
 Behaviour:
 
 - **Lazy:** a child starts on the first call for that connector and is stopped after
-  `idle_seconds` with no calls. `vb serve` never spawns anything at startup.
+  `idle_seconds` with no calls. `ob serve` never spawns anything at startup.
 - **Allowed = what the server reports.** The tool list comes from the child's `tools/list`;
   a name it does not expose is refused. `deny` is applied on top, so a new write tool in a
   future server release stays unreachable if you listed it.
@@ -68,8 +68,8 @@ Behaviour:
 - **Clear failure:** missing command → `connector "rubrik" is not installed: run "uvx rubrik-mcp"
   or edit .board/connectors.json`; no panic, no retry loop.
 - **Universally available:** `board_connectors` and `board_connector_call` are ordinary
-  `board_*` tools, so every client `vb install` supports gets them with no new config. Any app
-  outside the registry still works with the `vb install --dry-run` snippet.
+  `board_*` tools, so every client `ob install` supports gets them with no new config. Any app
+  outside the registry still works with the `ob install --dry-run` snippet.
 
 ## 3. Steps
 
@@ -77,9 +77,9 @@ Behaviour:
    *Done when:* handshake, `tools/list`, `tools/call` and timeout pass in `go test`.
 2. **Config + lifecycle.** Load/validate `connectors.json`, lazy start, idle stop, deny list.
    *Done when:* a bad file gives one readable error; an absent file changes nothing.
-3. **CLI.** `vb connector add|remove|list|tools|call`.
-   *Done when:* `vb connector add rubrik --preset rubrik && vb connector tools rubrik` prints
-   live tool names, and `vb connector call rubrik rsc_get_clusters` prints JSON.
+3. **CLI.** `ob connector add|remove|list|tools|call`.
+   *Done when:* `ob connector add rubrik --preset rubrik && ob connector tools rubrik` prints
+   live tool names, and `ob connector call rubrik rsc_get_clusters` prints JSON.
 4. **Broker + MCP tools.** Routes and the two `board_*` tools, with opts off by default.
    *Done when:* Claude Desktop / Cursor / any installed client can call a connector, and an
    unknown or denied tool is refused with the allowed list in the error.
@@ -89,11 +89,11 @@ Behaviour:
 ## 4. Try it
 
 ```bash
-./vb serve
-./vb connector add rubrik --preset rubrik
+./ob serve
+./ob connector add rubrik --preset rubrik
 export RSC_SERVICE_ACCOUNT_FILE=/path/to/service_account.json
-./vb connector tools rubrik
-./vb connector call rubrik rsc_get_clusters
+./ob connector tools rubrik
+./ob connector call rubrik rsc_get_clusters
 ```
 
 In an editor that already has the board: *"List my board connectors, then call

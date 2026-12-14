@@ -1,5 +1,5 @@
 # Software Requirements Specification (SRS v3.0)
-## Project: Open Agent Board (`open-board` / `vb`)
+## Project: Open-Board (`open-board` / `ob`)
 **Architecture Paradigm:** Zero-Bloat, Scratch-Built Native Architecture & Custom Multi-Agent Protocol  
 **Cloud & Sync Tier:** Cloudflare Workers + Durable Objects / D1 + Cloudflare R2 Sync  
 **Local Tier:** Single Zero-Dependency Binary (Go 1.27 + Embedded WAL SQLite)  
@@ -12,9 +12,9 @@
 
 Most multi-agent frameworks suffer from massive dependency bloat (hundreds of npm packages, gigabytes of Python wheels, complex docker compose networks, sluggish cold-starts). 
 
-**Open Agent Board completely departs from this convention:**
+**Open-Board completely departs from this convention:**
 1. **Zero External Library Bloat:** Minimal imports. Every critical engine mechanism—the **custom binary/JSON message protocol**, the **task lease arbiter**, the **scratch-built MCP stdio server**, and the **lock table**—is authored in clean, raw Go code with zero third-party framework overhead.
-2. **Custom Multi-Agent Wire Protocol (`ABP - Agent Board Protocol`):** Replaces heavy HTTP/REST roundtrips with an ultra-lightweight, pipelined local broker protocol (`abp://` / raw unix/named pipes / low-overhead HTTP keep-alive) and SSE.
+2. **Custom Multi-Agent Wire Protocol (`ABP - Open-Board Protocol`):** Replaces heavy HTTP/REST roundtrips with an ultra-lightweight, pipelined local broker protocol (`abp://` / raw unix/named pipes / low-overhead HTTP keep-alive) and SSE.
 3. **First-Party Cloudflare Edge Mesh:** Local execution is paired with your personal Cloudflare infrastructure (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_R2_*`):
    - **Local Cache & Execution:** Microsecond local SQLite (WAL mode).
    - **Cloud Sync & Remote View:** Direct sync to Cloudflare D1 / Durable Objects and Cloudflare R2 for immutable artifact backups and remote dashboard access.
@@ -38,10 +38,10 @@ Most multi-agent frameworks suffer from massive dependency bloat (hundreds of np
 
 ## 3. Technology Stack & Memory-Speed Benchmarks
 
-| Layer | Traditional Frameworks | **Open Agent Board (From Scratch)** | Gain |
+| Layer | Traditional Frameworks | **Open-Board (From Scratch)** | Gain |
 | :--- | :--- | :--- | :--- |
 | **Language & Engine** | Python / Node.js + LangChain | **Go 1.27 Native Single Binary** | **30x faster startup (<5ms), 95% less RAM (<15MB)** |
-| **Broker Protocol** | REST JSON + Heavy Middleware | **Custom ABP (Agent Board Protocol)** | **Zero allocation, sub-millisecond parsing** |
+| **Broker Protocol** | REST JSON + Heavy Middleware | **Custom ABP (Open-Board Protocol)** | **Zero allocation, sub-millisecond parsing** |
 | **Storage Engine** | PostgreSQL / Redis / Docker | **Pure-Go Embedded SQLite (WAL)** | **Zero daemon setup, crash-proof ACID** |
 | **Remote Sync & Backup**| AWS S3 + Complex IAM | **Cloudflare R2 + Workers / D1** | **Native global edge sync via your Cloudflare env** |
 | **MCP Integration** | `@modelcontextprotocol/sdk` (150MB) | **Custom Stdio JSON-RPC Bridge (120 lines)** | **Instant launch, zero npm dependencies** |
@@ -88,10 +88,10 @@ All communications adhere to the human-and-agent status verb grammar:
 ### FR-4: Hard File Concurrency Locks
 - Exclusive path locks prevent race conditions: `lock: C:\project\src\db.go`.
 - Locks persist across reboots in `file_locks` table.
-- Only the lock owner (via `done` or `unlock`) or the Human Supervisor (via `vb unlock --force`) can release.
+- Only the lock owner (via `done` or `unlock`) or the Human Supervisor (via `ob unlock --force`) can release.
 
-### FR-5: Custom Zero-Dependency MCP Server (`mcp-bridge`)
-- Self-contained binary `mcp-bridge.exe` communicating with Claude Desktop over stdin/stdout.
+### FR-5: Custom Zero-Dependency MCP Server (`ob mcp`)
+- Served by the single `ob` binary (`ob mcp`), communicating with Claude Desktop over stdin/stdout.
 - Implements tools: `inbox`, `post`, `claim`, `slice_request` without requiring Node or external packages.
 
 ### FR-6: Cloudflare Edge & R2 Replication

@@ -12,18 +12,18 @@ import (
 
 func printConnectorUsage() {
 	fmt.Print(`usage:
-  vb connector list
-  vb connector add <name> <command> [args...] [--preset rubrik] [--deny tool1,tool2]
-  vb connector remove <name>
-  vb connector tools <name>
-  vb connector call <name> <tool> [json-arguments] [--thread <thread>] [--no-note]
-  vb connector presets
+  ob connector list
+  ob connector add <name> <command> [args...] [--preset rubrik] [--deny tool1,tool2]
+  ob connector remove <name>
+  ob connector tools <name>
+  ob connector call <name> <tool> [json-arguments] [--thread <thread>] [--no-note]
+  ob connector presets
 
 A connector is any local MCP server (stdio) the board may call. Nothing starts
 until a connector is configured and used. Examples:
-  vb connector add rubrik --preset rubrik
-  vb connector add files --preset filesystem
-  vb connector add my-server npx -y my-mcp-server
+  ob connector add rubrik --preset rubrik
+  ob connector add files --preset filesystem
+  ob connector add my-server npx -y my-mcp-server
 `)
 }
 
@@ -50,7 +50,7 @@ func cmdConnector(g global, args []string) int {
 		printConnectorUsage()
 		return 0
 	default:
-		return misuse("unknown connector command %q; try: vb connector list", sub)
+		return misuse("unknown connector command %q; try: ob connector list", sub)
 	}
 }
 
@@ -68,7 +68,7 @@ func connectorList(g global) int {
 	}
 	if len(out.Connectors) == 0 {
 		fmt.Println("no connectors configured")
-		fmt.Println("  add one:  vb connector add rubrik --preset rubrik")
+		fmt.Println("  add one:  ob connector add rubrik --preset rubrik")
 		fmt.Println("  file:     " + out.Path)
 		return 0
 	}
@@ -110,7 +110,7 @@ func connectorAdd(g global, args []string) int {
 		}
 	}
 	if name == "" {
-		return misuse("usage: vb connector add <name> <command> [args...] [--preset <preset>]")
+		return misuse("usage: ob connector add <name> <command> [args...] [--preset <preset>]")
 	}
 	if len(command) == 0 && preset == "" {
 		return misuse("give a command, or use --preset (" + strings.Join(connectors.PresetNames(), ", ") + ")")
@@ -132,13 +132,13 @@ func connectorAdd(g global, args []string) int {
 		return printJSON(out)
 	}
 	fmt.Printf("added connector %s\n", name)
-	fmt.Printf("  try: vb connector tools %s\n", name)
+	fmt.Printf("  try: ob connector tools %s\n", name)
 	return 0
 }
 
 func connectorRemove(g global, args []string) int {
 	if len(args) != 1 {
-		return misuse("usage: vb connector remove <name>")
+		return misuse("usage: ob connector remove <name>")
 	}
 	c := newAPIClient(g)
 	if err := c.do(http.MethodDelete, "/api/connectors?name="+url.QueryEscape(args[0]), nil, nil); err != nil {
@@ -150,7 +150,7 @@ func connectorRemove(g global, args []string) int {
 
 func connectorTools(g global, args []string) int {
 	if len(args) != 1 {
-		return misuse("usage: vb connector tools <name>")
+		return misuse("usage: ob connector tools <name>")
 	}
 	c := newAPIClient(g)
 	var out struct {
@@ -199,7 +199,7 @@ func connectorCall(g global, args []string) int {
 		}
 	}
 	if name == "" || tool == "" {
-		return misuse("usage: vb connector call <name> <tool> [json-arguments] [--thread <thread>]")
+		return misuse("usage: ob connector call <name> <tool> [json-arguments] [--thread <thread>]")
 	}
 	if len(payload) > 0 {
 		raw = strings.Join(payload, " ")

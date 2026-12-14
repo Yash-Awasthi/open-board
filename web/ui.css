@@ -1,4 +1,4 @@
-/* Open Agent Board design system: shared by the dashboard (/) and the chat page (/chat). */
+/* Open-Board design system: shared by the dashboard (/) and the chat page (/chat). */
 :root {
   --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI Variable Text", "Segoe UI", Roboto, sans-serif;
   --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI Variable Display", "Segoe UI", sans-serif;

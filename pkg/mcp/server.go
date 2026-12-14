@@ -36,12 +36,12 @@ type Client struct {
 }
 
 // NewClient returns a client for the broker at base. The identity comes from
-// VB_AGENT when set.
+// OB_AGENT when set.
 func NewClient(base, channel string) *Client {
 	return &Client{
 		BaseURL: strings.TrimRight(base, "/"),
 		Channel: channel,
-		Agent:   SanitizeName(os.Getenv("VB_AGENT")),
+		Agent:   SanitizeName(os.Getenv("OB_AGENT")),
 		// No client timeout: chat waits long-poll; each call sets its own deadline.
 		HTTP: &http.Client{},
 	}
@@ -84,7 +84,7 @@ func (c *Client) call(ctx context.Context, method, path string, body any, out an
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		return fmt.Errorf("broker is not reachable at %s (start it with: vb serve): %w", c.BaseURL, err)
+		return fmt.Errorf("broker is not reachable at %s (start it with: ob serve): %w", c.BaseURL, err)
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
@@ -329,7 +329,7 @@ func (s *session) initialize(ctx context.Context, raw json.RawMessage) map[strin
 	return map[string]any{
 		"protocolVersion": version,
 		"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
-		"serverInfo":      map[string]any{"name": "open-board", "title": "Open Agent Board", "version": ServerVersion},
+		"serverInfo":      map[string]any{"name": "open-board", "title": "Open-Board", "version": ServerVersion},
 		"instructions":    instructions(s.me()),
 	}
 }

@@ -1,4 +1,4 @@
-// Command open-board (alias vb) is the Open Agent Board broker, CLI and
+// Command open-board (alias ob) is the Open-Board broker, CLI and
 // inspector: a local coordination board for people and their coding agents.
 package main
 
@@ -62,7 +62,7 @@ func run(argv []string) int {
 		printUsage()
 		return 0
 	case "version", "--version", "-v":
-		fmt.Println("vb " + version)
+		fmt.Println("ob " + version)
 		return 0
 	case "serve":
 		return cmdServe(g, rest)
@@ -120,50 +120,50 @@ func run(argv []string) int {
 }
 
 func printUsage() {
-	fmt.Print(`Open Agent Board (vb) ` + version + ` - a local board for people and their agents
+	fmt.Print(`Open-Board (ob) ` + version + ` - a local board for people and their agents
 
 usage:
-  vb up [--tunnel none|quick|named] [--hostname <host>] [--port 4100] [--public-port 4101]
-  vb down
-  vb serve [--port 4100] [--dir .board] [--channel default] [--mcp-public-port 4101]
-  vb status
-  vb join --name <agent> [--caps fs:read,fs:write,cmd:run]
-  vb agents
-  vb post <thread> <message...> [--as <agent>]
-  vb tail <thread> [--after <id>] [--follow] [--limit 100]
-  vb tasks [<thread>] [--state queued|claimed|working|done|failed]
-  vb tasks create <thread> <title...> [--id <id>] [--contract <iface>] [--caps <caps>] [--depends <id>]
-  vb claim <task-id> | --next <thread> --as <agent> [--lease 300] [--wait 10m]
-  vb working <task-id> --as <agent> [note...]
-  vb done <task-id> --as <agent> [summary...] [--force]
-  vb fail <task-id> --as <agent> <reason...>
-  vb lock <path> [--task <id>] --as <agent>
-  vb unlock <path> [--force] [--as <agent>]
-  vb locks
-  vb inbox --agent <agent> --thread <thread> [--peek] [--wait 30s]
-  vb slice <path> <symbol-or-lines>
-  vb sync [channel] [--dir .board] [--dry-run]
-  vb install [--client <id>]... [--all] [--list] [--dry-run] [--remove]
-  vb mcp
-  vb discover [--manifests <dir>]
-  vb launch [--dir .board] <agent-id> [args...]
-  vb connector list|add|remove|tools|call|presets
+  ob up [--tunnel none|quick|named] [--hostname <host>] [--port 4100] [--public-port 4101]
+  ob down
+  ob serve [--port 4100] [--dir .board] [--channel default] [--mcp-public-port 4101]
+  ob status
+  ob join --name <agent> [--caps fs:read,fs:write,cmd:run]
+  ob agents
+  ob post <thread> <message...> [--as <agent>]
+  ob tail <thread> [--after <id>] [--follow] [--limit 100]
+  ob tasks [<thread>] [--state queued|claimed|working|done|failed]
+  ob tasks create <thread> <title...> [--id <id>] [--contract <iface>] [--caps <caps>] [--depends <id>]
+  ob claim <task-id> | --next <thread> --as <agent> [--lease 300] [--wait 10m]
+  ob working <task-id> --as <agent> [note...]
+  ob done <task-id> --as <agent> [summary...] [--force]
+  ob fail <task-id> --as <agent> <reason...>
+  ob lock <path> [--task <id>] --as <agent>
+  ob unlock <path> [--force] [--as <agent>]
+  ob locks
+  ob inbox --agent <agent> --thread <thread> [--peek] [--wait 30s]
+  ob slice <path> <symbol-or-lines>
+  ob sync [channel] [--dir .board] [--dry-run]
+  ob install [--client <id>]... [--all] [--list] [--dry-run] [--remove]
+  ob mcp
+  ob discover [--manifests <dir>]
+  ob launch [--dir .board] <agent-id> [args...]
+  ob connector list|add|remove|tools|call|presets
 
 global flags (any position):
-  --server <url>     broker URL (default http://127.0.0.1:4100, env VB_URL)
-  --channel <name>   board channel (default default, env VB_CHANNEL)
+  --server <url>     broker URL (default http://127.0.0.1:4100, env OB_URL)
+  --channel <name>   board channel (default default, env OB_CHANNEL)
   --json             print one JSON document, for programs
 
 examples:
-  vb serve
-  vb install --list                           # which clients exist on this machine
-  vb install --all --dry-run                  # show every config, write nothing
-  vb install                                  # wire the detected clients
-  vb post sprint-1 "done: T1 parser keeps task ids" --as claude
-  vb tasks create sprint-1 "fix the lock reaper" --contract "locks.Manager"
-  vb claim --next sprint-1 --as cline --wait 5m
-  vb tail sprint-1 --follow
-  vb connector add rubrik --preset rubrik   # optional local MCP server
+  ob serve
+  ob install --list                           # which clients exist on this machine
+  ob install --all --dry-run                  # show every config, write nothing
+  ob install                                  # wire the detected clients
+  ob post sprint-1 "done: T1 parser keeps task ids" --as claude
+  ob tasks create sprint-1 "fix the lock reaper" --contract "locks.Manager"
+  ob claim --next sprint-1 --as cline --wait 5m
+  ob tail sprint-1 --follow
+  ob connector add rubrik --preset rubrik   # optional local MCP server
 `)
 }
 
@@ -176,8 +176,8 @@ func envOr(key, fallback string) string {
 
 func splitGlobals(argv []string) (global, []string) {
 	g := global{
-		server:  envOr("VB_URL", "http://127.0.0.1:4100"),
-		channel: envOr("VB_CHANNEL", "default"),
+		server:  envOr("OB_URL", "http://127.0.0.1:4100"),
+		channel: envOr("OB_CHANNEL", "default"),
 	}
 	var rest []string
 	for i := 0; i < len(argv); i++ {
@@ -212,11 +212,11 @@ func newFlags(name string) *flag.FlagSet {
 func parse(fs *flag.FlagSet, args []string) ([]string, bool) {
 	flagArgs, positional := reorder(fs, args)
 	if err := fs.Parse(flagArgs); err != nil {
-		fmt.Fprintf(os.Stderr, "vb %s: %v\n", fs.Name(), err)
+		fmt.Fprintf(os.Stderr, "ob %s: %v\n", fs.Name(), err)
 		return nil, false
 	}
 	if fs.NArg() > 0 {
-		fmt.Fprintf(os.Stderr, "vb %s: unexpected argument %q\n", fs.Name(), fs.Arg(0))
+		fmt.Fprintf(os.Stderr, "ob %s: unexpected argument %q\n", fs.Name(), fs.Arg(0))
 		return nil, false
 	}
 	return positional, true
@@ -299,7 +299,7 @@ func (c *apiClient) do(method, path string, body any, out any) error {
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return fmt.Errorf("broker is not reachable at %s\n  start it with: vb serve", c.base)
+		return fmt.Errorf("broker is not reachable at %s\n  start it with: ob serve", c.base)
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
@@ -349,7 +349,7 @@ func cmdServe(g global, args []string) int {
 	channel := fs.String("channel", g.channel, "default channel")
 	wakePath := fs.String("wake", "", "wake config (default <dir>/wake.json)")
 	connectorsPath := fs.String("connectors", "", "connectors file (default <dir>/connectors.json)")
-	mcpToken := fs.String("mcp-token", os.Getenv("VB_MCP_TOKEN"), "bearer token required on /mcp (env VB_MCP_TOKEN)")
+	mcpToken := fs.String("mcp-token", os.Getenv("OB_MCP_TOKEN"), "bearer token required on /mcp (env OB_MCP_TOKEN)")
 	publicPort := fs.Int("mcp-public-port", 0, "extra listener serving only /mcp, token required, for tunnels (0 = off)")
 	pos, ok := parse(fs, args)
 	if !ok {
@@ -564,7 +564,7 @@ func cmdJoin(g global, args []string) int {
 		return 2
 	}
 	if len(pos) > 0 {
-		return misuse("join takes flags only, e.g. vb join --name claude")
+		return misuse("join takes flags only, e.g. ob join --name claude")
 	}
 	if *name == "" {
 		return misuse("--name is required")
@@ -605,7 +605,7 @@ func cmdAgents(g global, args []string) int {
 		return printJSON(out)
 	}
 	if len(out.Agents) == 0 {
-		fmt.Printf("no agents on %s yet; join one with: vb join --name <agent>\n", g.channel)
+		fmt.Printf("no agents on %s yet; join one with: ob join --name <agent>\n", g.channel)
 		return 0
 	}
 	rows := make([][]string, 0, len(out.Agents))
@@ -626,13 +626,13 @@ func cmdAgents(g global, args []string) int {
 
 func cmdPost(g global, args []string) int {
 	fs := newFlags("post")
-	as := fs.String("as", envOr("VB_ACTOR", "human"), "author name")
+	as := fs.String("as", envOr("OB_ACTOR", "human"), "author name")
 	pos, ok := parse(fs, args)
 	if !ok {
 		return 2
 	}
 	if len(pos) < 2 {
-		return misuse("usage: vb post <thread> <message...>")
+		return misuse("usage: ob post <thread> <message...>")
 	}
 	thread := pos[0]
 	content := strings.Join(pos[1:], " ")
@@ -670,7 +670,7 @@ func cmdTail(g global, args []string) int {
 		return 2
 	}
 	if len(pos) != 1 {
-		return misuse("usage: vb tail <thread> [--after <id>] [--follow]")
+		return misuse("usage: ob tail <thread> [--after <id>] [--follow]")
 	}
 	thread := pos[0]
 
@@ -755,7 +755,7 @@ func cmdTasks(g global, args []string) int {
 
 	if len(pos) > 0 && pos[0] == "create" {
 		if len(pos) < 3 {
-			return misuse("usage: vb tasks create <thread> <title...>")
+			return misuse("usage: ob tasks create <thread> <title...>")
 		}
 		thread, title := pos[1], strings.Join(pos[2:], " ")
 		var out struct {
@@ -821,7 +821,7 @@ func cmdTasks(g global, args []string) int {
 
 func cmdClaim(g global, args []string) int {
 	fs := newFlags("claim")
-	as := fs.String("as", envOr("VB_ACTOR", ""), "agent claiming the task")
+	as := fs.String("as", envOr("OB_ACTOR", ""), "agent claiming the task")
 	lease := fs.Int("lease", tasks.DefaultLeaseSeconds, "lease in seconds")
 	next := fs.String("next", "", "claim the next queued task in this thread")
 	wait := fs.Duration("wait", 0, "keep trying for this long, e.g. 10m")
@@ -833,7 +833,7 @@ func cmdClaim(g global, args []string) int {
 		return misuse("--as <agent> is required")
 	}
 	if *next == "" && len(pos) == 0 {
-		return misuse("usage: vb claim <task-id> | --next <thread> --as <agent>")
+		return misuse("usage: ob claim <task-id> | --next <thread> --as <agent>")
 	}
 	if *next != "" && len(pos) > 0 {
 		return misuse("give a task id or --next, not both")
@@ -898,13 +898,13 @@ func nextQueued(c *apiClient, thread string) (string, error) {
 
 func cmdWorking(g global, args []string) int {
 	fs := newFlags("working")
-	as := fs.String("as", envOr("VB_ACTOR", ""), "agent name")
+	as := fs.String("as", envOr("OB_ACTOR", ""), "agent name")
 	pos, ok := parse(fs, args)
 	if !ok {
 		return 2
 	}
 	if len(pos) < 1 || *as == "" {
-		return misuse("usage: vb working <task-id> --as <agent> [note...]")
+		return misuse("usage: ob working <task-id> --as <agent> [note...]")
 	}
 	content := "working: " + pos[0]
 	if len(pos) > 1 {
@@ -915,14 +915,14 @@ func cmdWorking(g global, args []string) int {
 
 func cmdDone(g global, args []string) int {
 	fs := newFlags("done")
-	as := fs.String("as", envOr("VB_ACTOR", ""), "agent name")
+	as := fs.String("as", envOr("OB_ACTOR", ""), "agent name")
 	force := fs.Bool("force", false, "complete as the supervisor")
 	pos, ok := parse(fs, args)
 	if !ok {
 		return 2
 	}
 	if len(pos) < 1 || *as == "" {
-		return misuse("usage: vb done <task-id> --as <agent> [summary...]")
+		return misuse("usage: ob done <task-id> --as <agent> [summary...]")
 	}
 	c := newAPIClient(g)
 	var out struct {
@@ -945,13 +945,13 @@ func cmdDone(g global, args []string) int {
 
 func cmdFail(g global, args []string) int {
 	fs := newFlags("fail")
-	as := fs.String("as", envOr("VB_ACTOR", ""), "agent name")
+	as := fs.String("as", envOr("OB_ACTOR", ""), "agent name")
 	pos, ok := parse(fs, args)
 	if !ok {
 		return 2
 	}
 	if len(pos) < 2 || *as == "" {
-		return misuse("usage: vb fail <task-id> --as <agent> <reason...>")
+		return misuse("usage: ob fail <task-id> --as <agent> <reason...>")
 	}
 	return postAs(g, *as, taskThread(newAPIClient(g), pos[0]), "failed: "+pos[0]+" "+strings.Join(pos[1:], " "))
 }
@@ -994,13 +994,13 @@ func postAs(g global, actor, thread, content string) int {
 func cmdLock(g global, args []string) int {
 	fs := newFlags("lock")
 	task := fs.String("task", "", "task the lock belongs to")
-	as := fs.String("as", envOr("VB_ACTOR", ""), "agent name")
+	as := fs.String("as", envOr("OB_ACTOR", ""), "agent name")
 	pos, ok := parse(fs, args)
 	if !ok {
 		return 2
 	}
 	if len(pos) != 1 || *as == "" {
-		return misuse("usage: vb lock <path> [--task <id>] --as <agent>")
+		return misuse("usage: ob lock <path> [--task <id>] --as <agent>")
 	}
 	c := newAPIClient(g)
 	var out json.RawMessage
@@ -1019,14 +1019,14 @@ func cmdLock(g global, args []string) int {
 
 func cmdUnlock(g global, args []string) int {
 	fs := newFlags("unlock")
-	as := fs.String("as", envOr("VB_ACTOR", ""), "agent name")
+	as := fs.String("as", envOr("OB_ACTOR", ""), "agent name")
 	force := fs.Bool("force", false, "release any agent's lock")
 	pos, ok := parse(fs, args)
 	if !ok {
 		return 2
 	}
 	if len(pos) != 1 {
-		return misuse("usage: vb unlock <path> [--force] [--as <agent>]")
+		return misuse("usage: ob unlock <path> [--force] [--as <agent>]")
 	}
 	if *as == "" && !*force {
 		return misuse("--as <agent> is required unless --force")
@@ -1084,7 +1084,7 @@ func cmdLocks(g global, args []string) int {
 
 func cmdInbox(g global, args []string) int {
 	fs := newFlags("inbox")
-	agent := fs.String("agent", envOr("VB_ACTOR", ""), "your agent name")
+	agent := fs.String("agent", envOr("OB_ACTOR", ""), "your agent name")
 	thread := fs.String("thread", "", "thread to read")
 	peek := fs.Bool("peek", false, "read without advancing the cursor")
 	wait := fs.Duration("wait", 0, "wait for a mention, e.g. 30m")
@@ -1098,7 +1098,7 @@ func cmdInbox(g global, args []string) int {
 		}
 	}
 	if *agent == "" || *thread == "" {
-		return misuse("usage: vb inbox --agent <agent> --thread <thread> [--peek] [--wait 30m]")
+		return misuse("usage: ob inbox --agent <agent> --thread <thread> [--peek] [--wait 30m]")
 	}
 
 	c := newAPIClient(g)
@@ -1132,7 +1132,7 @@ func cmdInbox(g global, args []string) int {
 
 func cmdSlice(g global, args []string) int {
 	if len(args) < 1 {
-		return misuse("usage: vb slice <path> <symbol-or-lines>")
+		return misuse("usage: ob slice <path> <symbol-or-lines>")
 	}
 	path := args[0]
 	target := strings.Join(args[1:], " ")
@@ -1172,7 +1172,7 @@ func cmdSync(g global, args []string) int {
 	if !*dryRun {
 		if missing := cfg.Missing(); len(missing) > 0 {
 			fmt.Fprintf(os.Stderr, "error: Cloudflare R2 is not configured; missing %s\n", strings.Join(missing, ", "))
-			fmt.Fprintln(os.Stderr, "  set the variables, or run: vb sync --dry-run")
+			fmt.Fprintln(os.Stderr, "  set the variables, or run: ob sync --dry-run")
 			return 1
 		}
 	}
@@ -1224,7 +1224,7 @@ func publicToken(dir, explicit string) (string, error) {
 
 func cmdMCP(g global, args []string) int {
 	fs := newFlags("mcp")
-	as := fs.String("as", "", "board name for this client (default $VB_AGENT, else the MCP client's name)")
+	as := fs.String("as", "", "board name for this client (default $OB_AGENT, else the MCP client's name)")
 	pos, ok := parse(fs, args)
 	if !ok {
 		return 2
@@ -1299,7 +1299,7 @@ func cmdInstall(g global, args []string) int {
 			return printJSON(map[string]any{"clients": found, "name": install.ServerName(*name)})
 		}
 		printTable([]string{"client", "name", "detected", "config"}, rows)
-		fmt.Println("\nusage: vb install [--client <id>]... [--all] [--dry-run] [--remove]")
+		fmt.Println("\nusage: ob install [--client <id>]... [--all] [--dry-run] [--remove]")
 		return 0
 	}
 
@@ -1322,7 +1322,7 @@ func cmdInstall(g global, args []string) int {
 	entry := install.Entry{
 		Command: cmdPath,
 		Args:    []string{"mcp"},
-		Env:     map[string]string{"VB_URL": g.server, "VB_CHANNEL": g.channel},
+		Env:     map[string]string{"OB_URL": g.server, "OB_CHANNEL": g.channel},
 	}
 
 	force := *all || len(want) > 0 // an explicit selection is an explicit request
@@ -1366,7 +1366,7 @@ func cmdInstall(g global, args []string) int {
 		}
 	}
 	if changed > 0 && !*remove {
-		fmt.Printf("\nnext: vb serve             # broker on %s\n", g.server)
+		fmt.Printf("\nnext: ob serve             # broker on %s\n", g.server)
 		fmt.Println("      restart the clients above; the board tools appear as board_post, board_tail, board_inbox, ...")
 	}
 	for _, r := range results {
@@ -1383,7 +1383,7 @@ func installTargets(want []string, all bool, env install.Env) ([]install.Client,
 		for _, id := range want {
 			c, ok := install.Lookup(id)
 			if !ok {
-				return nil, misuse("unknown client %q; run vb install --list", id)
+				return nil, misuse("unknown client %q; run ob install --list", id)
 			}
 			targets = append(targets, c)
 		}
@@ -1400,7 +1400,7 @@ func installTargets(want []string, all bool, env install.Env) ([]install.Client,
 	}
 	if len(targets) == 0 {
 		fmt.Println("no known MCP client detected on this machine.")
-		fmt.Println("vb install --list shows every supported client; vb install --all writes them all.")
+		fmt.Println("ob install --list shows every supported client; ob install --all writes them all.")
 	}
 	return targets, 0
 }
@@ -1466,7 +1466,7 @@ func cmdLaunch(g global, args []string) int {
 		}
 	}
 	if len(rest) < 1 {
-		return misuse("usage: vb launch <agent-id> [args...]")
+		return misuse("usage: ob launch <agent-id> [args...]")
 	}
 	id := rest[0]
 	reg, _, err := agents.LoadRegistry(agents.DefaultDirs()...)
@@ -1475,7 +1475,7 @@ func cmdLaunch(g global, args []string) int {
 	}
 	m, ok := reg.Get(id)
 	if !ok {
-		return misuse("unknown agent %q; run vb discover to see the manifests", id)
+		return misuse("unknown agent %q; run ob discover to see the manifests", id)
 	}
 	logPath := filepath.Join(dir, g.channel, "agents", fmt.Sprintf("%s-%d.log", id, time.Now().Unix()))
 	cmd, err := agents.Launch(m, rest[1:], logPath)

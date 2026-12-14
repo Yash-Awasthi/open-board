@@ -15,11 +15,11 @@ import (
 	"open-board/pkg/api"
 )
 
-// TestMCPBridgeStdioConformance builds the bridge, spawns it as Claude Desktop
-// would, and drives the real JSON-RPC 2.0 handshake over stdin/stdout against a
-// live broker.
-func TestMCPBridgeStdioConformance(t *testing.T) {
-	exe := filepath.Join(t.TempDir(), "mcp-bridge")
+// TestMCPStdioConformance builds ob, spawns `ob mcp` as Claude Desktop would,
+// and drives the real JSON-RPC 2.0 handshake over stdin/stdout against a live
+// broker.
+func TestMCPStdioConformance(t *testing.T) {
+	exe := filepath.Join(t.TempDir(), "ob")
 	if runtime.GOOS == "windows" {
 		exe += ".exe"
 	}
@@ -44,8 +44,8 @@ func TestMCPBridgeStdioConformance(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	bridge := exec.Command(exe)
-	bridge.Env = append(os.Environ(), "VB_URL="+ts.URL, "VB_CHANNEL=default")
+	bridge := exec.Command(exe, "mcp")
+	bridge.Env = append(os.Environ(), "OB_URL="+ts.URL, "OB_CHANNEL=default")
 	stdin, err := bridge.StdinPipe()
 	if err != nil {
 		t.Fatal(err)

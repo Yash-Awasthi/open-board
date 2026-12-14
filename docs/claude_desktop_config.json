@@ -1,11 +1,12 @@
 {
   "mcpServers": {
     "open-board": {
-      "command": "C:\\GITHUB\\bridge-mcp\\vb.exe",
+      "command": "C:\\path\\to\\open-board\\ob.exe",
       "args": ["mcp"],
       "env": {
-        "VB_URL": "http://127.0.0.1:4100",
-        "VB_CHANNEL": "default"
+        "OB_URL": "http://127.0.0.1:4100",
+        "OB_CHANNEL": "default",
+        "OB_AGENT": "claude-desktop"
       }
     }
   }

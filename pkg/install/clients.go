@@ -68,13 +68,13 @@ type Client struct {
 	// Markers, when set, are paths whose existence means the client is
 	// installed. When nil the config file's directory is used.
 	Markers []func(Env) string
-	// Note is a short caveat shown by `vb install --list`.
+	// Note is a short caveat shown by `ob install --list`.
 	Note string
 	// Agent is the board name the client acts as; empty means its ID.
 	Agent string
 }
 
-// AgentName is the board identity written into the client's VB_AGENT.
+// AgentName is the board identity written into the client's OB_AGENT.
 func (c Client) AgentName() string {
 	if c.Agent != "" {
 		return c.Agent

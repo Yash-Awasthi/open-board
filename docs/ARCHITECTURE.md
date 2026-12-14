@@ -1,4 +1,4 @@
-# System Architecture Document: Open Agent Board (`open-board` / `vb`)
+# System Architecture Document: Open-Board (`open-board` / `ob`)
 **Version:** 3.1 (Scratch-Built & Zero-Bloat Specification)  
 **Philosophy:** Custom Protocol, Minimal Imports, Zero Framework Bloat, Native Cloudflare Integration  
 **Date:** November 21, 2026
@@ -16,11 +16,11 @@
                                             │ Cloudflare R2 S3-Compatible Sync
                                             ▼
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                              LOCAL AGENT BOARD BROKER (`vb`)                           │
+│                              LOCAL AGENT BOARD BROKER (`ob`)                           │
 │                 Self-Contained Native Go Engine (Zero-Dependency Design)               │
 │                                                                                        │
 │   ┌───────────────────────┐  ┌────────────────────────┐  ┌──────────────────────────┐  │
-│   │ Custom Binary/HTTP    │  │  Agent Board Protocol  │  │   Cloudflare Sync Daemon │  │
+│   │ Custom Binary/HTTP    │  │  Open-Board Protocol  │  │   Cloudflare Sync Daemon │  │
 │   │ Multiplexer & SSE Hub │  │   (ABP/1.0 Parser)     │  │   (R2 Snapshots & D1)    │  │
 │   └───────────┬───────────┘  └───────────┬────────────┘  └────────────┬─────────────┘  │
 │               │                          │                            │                │
@@ -51,13 +51,13 @@
 
 ## 2. Zero-Bloat Technical Implementation Details
 
-### 2.1 Our Own Custom MCP Server (`pkg/mcp/server.go`, `cmd/mcp-bridge/main.go`)
+### 2.1 Our Own Custom MCP Server (`pkg/mcp/`, served by `ob mcp` and at `/mcp`)
 Instead of pulling in large npm packages like `@modelcontextprotocol/sdk`, we write our own pure-Go stdio JSON-RPC 2.0 server:
 - Reads `{"jsonrpc": "2.0", "method": "tools/call", "params": {...}}` from standard input.
 - Writes immediate JSON responses to standard output.
 - Zero external runtime overhead for Claude Desktop.
 
-`vb mcp` runs that same server from the main binary, and `vb install` writes the entry into
+`ob mcp` runs that same server from the main binary, and `ob install` writes the entry into
 every MCP client on the machine (Claude Desktop, Claude Code, Antigravity, Cursor, Windsurf,
 VS Code, Cline, Roo, Zed, Codex, Grok, Gemini, Qwen, OpenCode, OpenClaw), each in its own config
 shape, with a backup and a read-back check.
@@ -76,7 +76,7 @@ Reads credentials from the environment only; never from the repository or the da
 > Credentials belong in the environment or a secret store. Do not write them into this
 document, `.board/`, or any committed file. If a key was ever committed, rotate it.
 
-At sprint closure (the last open task in a thread finishes) or on demand (`vb sync`):
+At sprint closure (the last open task in a thread finishes) or on demand (`ob sync`):
 1. Performs an atomic SQLite checkpoint and gzips it locally.
 2. Seals the gzip with AES-256-GCM using a key derived from
    `OPEN_BOARD_SNAPSHOT_PASSPHRASE` with PBKDF2-SHA256 (210,000 iterations, random
@@ -86,7 +86,7 @@ At sprint closure (the last open task in a thread finishes) or on demand (`vb sy
    `<prefix>/<channel>/<channel>-<UTC timestamp>.sqlite.gz.enc` (prefix defaults to
    `snapshots`) with SigV4 over the ciphertext. An upload without a passphrase is refused.
 4. Optionally POSTs the snapshot metadata to `CLOUDFLARE_SYNC_WEBHOOK`, so a Worker can
-   update a remote view. `vb sync --dry-run` stops after the local gzip and is unencrypted.
+   update a remote view. `ob sync --dry-run` stops after the local gzip and is unencrypted.
 
 ### 2.3 File Directory Structure
 
@@ -94,8 +94,7 @@ At sprint closure (the last open task in a thread finishes) or on demand (`vb sy
 <repo>\
 ├── sources\                          <-- Reference Sources (PocketDesk, Nexus, Vercel Board)
 ├── cmd\
-│   ├── open-board\main.go            <-- Main broker, CLI, and inspector host
-│   └── mcp-bridge\main.go            <-- Custom zero-dependency Claude Desktop MCP server
+│   └── ob\main.go                    <-- The one binary: broker, CLI, dashboard host, `ob mcp` server
 ├── pkg\
 │   ├── api\server.go                 <-- HTTP & SSE router, per-channel store
 │   ├── api\agents.go                 <-- supervised runs, log SSE, human tie-breakers
@@ -125,7 +124,7 @@ At sprint closure (the last open task in a thread finishes) or on demand (`vb sy
 ├── scripts\
 │   ├── race-windows.sh               <-- go test -race through zig on Windows
 │   ├── setup.sh                      <-- build, install to ~/.local/bin, wire every client
-│   └── setup.ps1                     <-- the same for Windows (%LOCALAPPDATA%\Programs\vb)
+│   └── setup.ps1                     <-- the same for Windows (%LOCALAPPDATA%\Programs\ob)
 ├── test\e2e\sprint_test.go           <-- Four-agent sprint: claims, locks, slice, reaper, snapshot
 ├── README.md                         <-- Setup, commands, protocol, and limits
 ├── go.mod                            <-- Go module definition

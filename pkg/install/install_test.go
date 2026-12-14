@@ -24,9 +24,9 @@ func testEnv(t *testing.T) Env {
 
 func entry() Entry {
 	return Entry{
-		Command: "/opt/board/vb",
+		Command: "/opt/board/ob",
 		Args:    []string{"mcp"},
-		Env:     map[string]string{"VB_URL": "http://127.0.0.1:4100", "VB_CHANNEL": "default"},
+		Env:     map[string]string{"OB_URL": "http://127.0.0.1:4100", "OB_CHANNEL": "default"},
 	}
 }
 
@@ -143,14 +143,14 @@ func TestApplyJSONShapesPreserveOtherKeys(t *testing.T) {
 			server, _ := obj["open-board"].(map[string]any)
 			if c.Format == FormatOpenCode {
 				cmd, _ := server["command"].([]any)
-				if len(cmd) != 2 || cmd[0] != "/opt/board/vb" || cmd[1] != "mcp" {
+				if len(cmd) != 2 || cmd[0] != "/opt/board/ob" || cmd[1] != "mcp" {
 					t.Fatalf("%s: opencode command must be argv: %#v", tc.id, server["command"])
 				}
 				if server["type"] != "local" {
 					t.Fatalf("%s: opencode entry needs type local", tc.id)
 				}
 			} else {
-				if server["command"] != "/opt/board/vb" {
+				if server["command"] != "/opt/board/ob" {
 					t.Fatalf("%s: command = %#v", tc.id, server["command"])
 				}
 				args, _ := server["args"].([]any)
@@ -169,11 +169,11 @@ func TestApplyJSONShapesPreserveOtherKeys(t *testing.T) {
 				envKey = "environment"
 			}
 			env, _ := server[envKey].(map[string]any)
-			if env["VB_CHANNEL"] != "default" {
+			if env["OB_CHANNEL"] != "default" {
 				t.Fatalf("%s: %s = %#v", tc.id, envKey, server[envKey])
 			}
-			if env["VB_AGENT"] != c.ID {
-				t.Fatalf("%s: each client needs its own board name, got %#v", tc.id, env["VB_AGENT"])
+			if env["OB_AGENT"] != c.ID {
+				t.Fatalf("%s: each client needs its own board name, got %#v", tc.id, env["OB_AGENT"])
 			}
 			if c.Format == FormatCopilot {
 				tools, _ := server["tools"].([]any)
@@ -223,9 +223,9 @@ func TestApplyTOMLKeepsOtherSections(t *testing.T) {
 		"[profiles.fast]",
 		"[mcp_servers.other]",
 		"[mcp_servers.open-board]",
-		`command = "/opt/board/vb"`,
+		`command = "/opt/board/ob"`,
 		`args = ["mcp"]`,
-		"VB_URL",
+		"OB_URL",
 	} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("missing %q in:\n%s", want, text)
@@ -264,7 +264,7 @@ func TestDryRunAndUndetectedClients(t *testing.T) {
 	c, _ = Lookup("windsurf")
 	marker(t, c, e)
 	res = Apply(c, e, entry(), "open-board", false, true, false)
-	if res.Status != "dry-run" || !strings.Contains(res.Snippet, "/opt/board/vb") {
+	if res.Status != "dry-run" || !strings.Contains(res.Snippet, "/opt/board/ob") {
 		t.Fatalf("dry-run gave %q snippet %q", res.Status, res.Snippet)
 	}
 	if _, err := os.Stat(c.Path(e)); err == nil {

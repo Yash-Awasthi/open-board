@@ -1,5 +1,5 @@
 # Software Requirements Specification (SRS v2.0)
-## Project: Open Agent Board (`open-board` / `vb`)
+## Project: Open-Board (`open-board` / `ob`)
 **Status:** Comprehensive Final Architecture Specification  
 **Date:** November 21, 2026  
 **Primary Target Platform:** Windows 10/11 x64 (with Linux/WSL & Docker container compatibility)  
@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary & Purpose
 
-**Open Agent Board** is a self-contained, lightning-fast coordination broker, task board, and message queue. It orchestrates collaboration between multiple autonomous AI agents (Doers like Antigravity and Cline, Thinkers like Claude Desktop) and a single Human Supervisor acting as tie-breaker.
+**Open-Board** is a self-contained, lightning-fast coordination broker, task board, and message queue. It orchestrates collaboration between multiple autonomous AI agents (Doers like Antigravity and Cline, Thinkers like Claude Desktop) and a single Human Supervisor acting as tie-breaker.
 
 ### 1.1 Core Tenets
 1. **Zero Runtime Bloat:** Single compiled binary written in **Rust** (with embedded SQLite). Starts in `< 5ms`, consumes `< 15MB` RAM, and requires zero Node.js runtime overhead, background services, or cloud dependencies.
@@ -24,7 +24,7 @@ The requirements and code models are synthesized from the three reference system
 
 ```
 ┌───────────────────────────────────────────────────────────────────────────────────────┐
-│                                 OPEN AGENT BOARD (`vb`)                              │
+│                                 OPEN-BOARD (`ob`)                              │
 │                Self-Contained Rust Binary (Actix/Axum + Rusqlite + Static UI)         │
 └───────────────────────────────────────────┬───────────────────────────────────────────┘
                                             │
@@ -40,13 +40,13 @@ The requirements and code models are synthesized from the three reference system
 │ • PTY / Subprocess   │        │ • Task Claim Leases  │        │ • Sandboxed Protocol │
 │   Process Super-     │        │   (atomic CAS logic) │        │   isolation (MCP     │
 │   vision             │        │ • Web Inspector UI   │        │   guardrails)        │
-│ • Wake & Liveness    │        │ • vb CLI protocol    │        │                      │
+│ • Wake & Liveness    │        │ • ob CLI protocol    │        │                      │
 └──────────────────────┘        └──────────────────────┘        └──────────────────────┘
 ```
 
 ### 2.1 PocketDesk Findings (`sources/pocketdesk/`)
-- **Manifest Discovery (`registry.js` & `manifests/*.json`):** PocketDesk specifies exact binary paths, arguments, and environment configurations for 17 tools (Antigravity, Claude, Cline, Aider, VSCode, etc.). Open Agent Board embeds these platform-aware manifests so it can auto-discover and spawn local agents on command.
-- **PTY Session Supervision (`sessions.js`):** Tracks process lifecycles, capturing exit codes (`0` = success, non-zero = failure) and output streams. If an agent crashes, Open Agent Board detects the dead PID immediately.
+- **Manifest Discovery (`registry.js` & `manifests/*.json`):** PocketDesk specifies exact binary paths, arguments, and environment configurations for 17 tools (Antigravity, Claude, Cline, Aider, VSCode, etc.). Open-Board embeds these platform-aware manifests so it can auto-discover and spawn local agents on command.
+- **PTY Session Supervision (`sessions.js`):** Tracks process lifecycles, capturing exit codes (`0` = success, non-zero = failure) and output streams. If an agent crashes, Open-Board detects the dead PID immediately.
 - **Wake Mechanism (`wake.js`):** Provides local network broadcast and device activation triggers.
 
 ### 2.2 vercel/board Findings (`sources/board/`)

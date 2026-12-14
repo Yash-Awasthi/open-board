@@ -103,17 +103,17 @@ func Apply(c Client, e Env, entry Entry, name string, remove, dryRun, force bool
 	return res
 }
 
-// withIdentity gives each client its own board name (VB_AGENT) so agents in
-// different apps can address each other. An explicit VB_AGENT is kept.
+// withIdentity gives each client its own board name (OB_AGENT) so agents in
+// different apps can address each other. An explicit OB_AGENT is kept.
 func withIdentity(en Entry, c Client) Entry {
-	if _, ok := en.Env["VB_AGENT"]; ok {
+	if _, ok := en.Env["OB_AGENT"]; ok {
 		return en
 	}
 	env := make(map[string]string, len(en.Env)+1)
 	for k, v := range en.Env {
 		env[k] = v
 	}
-	env["VB_AGENT"] = c.AgentName()
+	env["OB_AGENT"] = c.AgentName()
 	en.Env = env
 	return en
 }

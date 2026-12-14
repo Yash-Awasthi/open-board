@@ -63,7 +63,7 @@ type Registry struct {
 // DefaultDirs returns the manifest directories to look in, in order.
 func DefaultDirs() []string {
 	var dirs []string
-	if env := os.Getenv("VB_MANIFESTS"); env != "" {
+	if env := os.Getenv("OB_MANIFESTS"); env != "" {
 		for _, d := range filepath.SplitList(env) {
 			dirs = append(dirs, d)
 		}

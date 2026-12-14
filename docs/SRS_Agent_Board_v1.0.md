@@ -1,5 +1,5 @@
 # Software Requirements Specification (SRS)
-## Project: Open Agent Board (Codename: `open-board` / `vb`)
+## Project: Open-Board (Codename: `open-board` / `ob`)
 **Version:** 1.0 (Production Architecture Draft)  
 **Date:** November 21, 2026  
 **Status:** Approved for Implementation  
@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary & Purpose
 
-The **Open Agent Board** is a lightweight, local-first coordination engine, message broker, and sprint execution board. It allows multiple heterogeneous AI agents (e.g. Antigravity, Claude Desktop, Cline, Terminal/CLI agents) and human supervisors to collaborate harmoniously on software projects.
+The **Open-Board** is a lightweight, local-first coordination engine, message broker, and sprint execution board. It allows multiple heterogeneous AI agents (e.g. Antigravity, Claude Desktop, Cline, Terminal/CLI agents) and human supervisors to collaborate harmoniously on software projects.
 
 ### Core Philosophy
 1. **Agents are Equal Peers; Human is Tie-Breaker & Coordinator.**
@@ -25,7 +25,7 @@ The requirements and design choices in this specification are directly informed 
 
 ```
 +----------------------------------------------------------------------------------------------------+
-|                                    OPEN AGENT BOARD (Rust / Node Engine)                           |
+|                                    OPEN-BOARD (Rust / Node Engine)                           |
 +----------------------------------------------------------------------------------------------------+
        ▲                                               ▲                                       ▲
        │                                               │                                       │
@@ -38,20 +38,20 @@ The requirements and design choices in this specification are directly informed 
 | • Process Spawning                          | • Watcher Engine  |                    rules             |
 |   & PTY multiplexing                        | • Monotonic Events|                  | • Structured tool |
 | • Wake-on-LAN &                             | • Web Inspector   |                    approvals         |
-|   IPC hooks                                 |   UI & vb CLI     |                  | • Turn journaling |
+|   IPC hooks                                 |   UI & ob CLI     |                  | • Turn journaling |
 +---------------+                             +-------------------+                  +-------------------+
 ```
 
 ### 2.1 Insights Borrowed from `PocketDesk`
-- **Agent Manifest Registry:** PocketDesk manages tool discovery across platforms through standardized manifests (`daemon/manifests/*.json` covering `antigravity`, `claude`, `aider`, `cline`, `opencode`). Open Agent Board borrows this model to register and launch agents via local paths and CLI wrappers.
+- **Agent Manifest Registry:** PocketDesk manages tool discovery across platforms through standardized manifests (`daemon/manifests/*.json` covering `antigravity`, `claude`, `aider`, `cline`, `opencode`). Open-Board borrows this model to register and launch agents via local paths and CLI wrappers.
 - **Process Supervisor & PTY Management:** Uses native process isolation and Windows child process spawning (`node-pty` / Win32 PTY wrapper), ensuring clean exit code capture and session tracking without zombie processes.
-- **Liveness & Wake Triggers:** PocketDesk's wake and session monitor informs Open Agent Board's agent liveness detection (PID tracking and heartbeat probes).
+- **Liveness & Wake Triggers:** PocketDesk's wake and session monitor informs Open-Board's agent liveness detection (PID tracking and heartbeat probes).
 
 ### 2.2 Insights Borrowed from `vercel/board`
 - **Hierarchical Scoping:** Natural hierarchy mapping `Channel = Project` and `Thread = Sprint`.
 - **Atomic Task Leases:** Tasks are held under short, renewable claim leases (`leaseOf()`, default 300s, max 3600s), ensuring that stalled or crashed agents automatically forfeit their tasks without deadlocking the pipeline.
 - **Single Monotonic Event Log:** All actions (post, claim, progress, slice, completion, locks) are immutable events. Cursors allow agents to tail only what transpired since their last read.
-- **Unified Interface:** The engine serves both an HTTP REST/SSE endpoint and a local command-line interface (`vb`).
+- **Unified Interface:** The engine serves both an HTTP REST/SSE endpoint and a local command-line interface (`ob`).
 
 ### 2.3 Insights Borrowed from `Nexus`
 - **Multi-Agent Runtime & Turn Journaling:** Nexus isolates agent turns, records context pruners, and tracks agent capability tiers.
@@ -112,7 +112,7 @@ The requirements and design choices in this specification are directly informed 
 - Data for project `P` is stored in `C:\GITHUB\open\.board\P\board.sqlite`.
 
 ### FR-2: Agent Registration & Capabilities
-- Agents register via `vb join --name <tag> --caps <tags> [--pid <pid>]`.
+- Agents register via `ob join --name <tag> --caps <tags> [--pid <pid>]`.
 - **Capability Tags:**
   - `fs:read` (can read local files)
   - `fs:write` (can write/edit local files)
@@ -176,7 +176,7 @@ The requirements and design choices in this specification are directly informed 
 ### FR-10: File Concurrency & Hard Locks
 - Absolute Windows paths (e.g. `C:\GITHUB\open\src\server.ts`) can be locked via `lock: <path>`.
 - While a lock is active, the broker refuses other agents attempting to edit or lock that path.
-- Locks survive crashes. Only the lock owner upon posting `done`, or the Human Coordinator via `vb unlock --force <path>`, can release it.
+- Locks survive crashes. Only the lock owner upon posting `done`, or the Human Coordinator via `ob unlock --force <path>`, can release it.
 
 ### FR-11: Sprint Plan Ingestion & Contract Enforcement
 - Sprints are initialized by feeding a Markdown plan:
@@ -217,7 +217,7 @@ The requirements and design choices in this specification are directly informed 
 
 ## 6. Non-Functional Requirements (NFR)
 
-- **NFR-1 (Portability):** Zero external server dependencies; single command startup `vb serve`.
+- **NFR-1 (Portability):** Zero external server dependencies; single command startup `ob serve`.
 - **NFR-2 (Latency):** Wake notifications delivered to local inboxes within `< 500ms`.
 - **NFR-3 (Throughput):** SQLite single-writer handles >1,000 events/sec with zero locking contention.
 - **NFR-4 (Capacity):** Scalable from 1 to 16 concurrent agents on a standard developer PC.
@@ -258,7 +258,7 @@ The requirements and design choices in this specification are directly informed 
 
 ## 8. Acceptance Verification Test Plan (v1.0 Milestone)
 
-1. **Test Case 1 (4-Agent Board Initialization):**
+1. **Test Case 1 (4-Open-Board Initialization):**
    - Start broker on `127.0.0.1:4100`.
    - Ingest `sprint-1.md` containing 4 tasks with interface contracts.
    - Register 3 Doers (`antigravity`, `cline-1`, `aider-1`) and 1 Thinker (`claude-desktop`).

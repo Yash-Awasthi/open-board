@@ -3,7 +3,7 @@ package web
 
 import _ "embed"
 
-// IndexHTML is the inspector page served by `vb serve` at /.
+// IndexHTML is the inspector page served by `ob serve` at /.
 //
 //go:embed index.html
 var IndexHTML []byte

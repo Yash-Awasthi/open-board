@@ -1,11 +1,9 @@
 /target
 /.board/
-/vb.exe
-/mcp-bridge.exe
+/ob.exe
 /serve.log
 *.log
-/vb
-/mcp-bridge
+/ob
 *.exe~
 /.freebuff/
 /board/

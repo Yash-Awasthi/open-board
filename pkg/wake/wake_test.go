@@ -60,7 +60,7 @@ func TestSubstitute(t *testing.T) {
 }
 
 func TestWakeLaunchesOncePerCooldown(t *testing.T) {
-	t.Setenv("VB_WAKE_HELPER", "1")
+	t.Setenv("OB_WAKE_HELPER", "1")
 	dir := t.TempDir()
 	cfg := &Config{Agents: map[string]Agent{
 		"helper": {Command: os.Args[0], Args: []string{"-test.run=TestWakeHelper"}, CooldownSeconds: 60},
@@ -119,7 +119,7 @@ func TestWakeRefusesUnknownAndBrokenRules(t *testing.T) {
 }
 
 func TestWakeUsesSupervisorForManifestRules(t *testing.T) {
-	t.Setenv("VB_WAKE_HELPER", "1")
+	t.Setenv("OB_WAKE_HELPER", "1")
 	dir := t.TempDir()
 	manifestDir := filepath.Join(dir, "manifests")
 	if err := os.MkdirAll(manifestDir, 0o755); err != nil {
@@ -178,9 +178,9 @@ func TestWakeUsesSupervisorForManifestRules(t *testing.T) {
 }
 
 // TestWakeHelper is the process Wake starts; it only runs when invoked by the
-// launcher, which sets VB_WAKE_HELPER.
+// launcher, which sets OB_WAKE_HELPER.
 func TestWakeHelper(t *testing.T) {
-	if os.Getenv("VB_WAKE_HELPER") != "1" {
+	if os.Getenv("OB_WAKE_HELPER") != "1" {
 		t.Skip("helper process only")
 	}
 	fmt.Println("wake-helper-ran")

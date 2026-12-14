@@ -162,7 +162,7 @@ func TestMissingConnectorSaysHowToAddOne(t *testing.T) {
 		t.Fatalf("NewManager: %v", err)
 	}
 	defer m.Close()
-	if _, err := m.Tools(context.Background(), "rubrik"); err == nil || !strings.Contains(err.Error(), "vb connector add") {
+	if _, err := m.Tools(context.Background(), "rubrik"); err == nil || !strings.Contains(err.Error(), "ob connector add") {
 		t.Fatalf("expected an actionable error, got %v", err)
 	}
 }

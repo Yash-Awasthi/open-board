@@ -14,7 +14,7 @@ const (
 	createNoWindow         = 0x08000000
 )
 
-// detach makes a child outlive the shell that ran `vb up`; breakaway lets it
+// detach makes a child outlive the shell that ran `ob up`; breakaway lets it
 // leave an agent's job object, which would otherwise kill it on exit.
 func detach(cmd *exec.Cmd, breakaway bool) {
 	flags := uint32(detachedProcess | createNewProcessGroup | createNoWindow)

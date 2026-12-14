@@ -11,7 +11,8 @@
 1. **Host environment:** drive `D:` is ignored and no local models (Ollama or similar) are used.
 2. **Claude Desktop App is installed:** package `Claude_6.28899.6.0_x64__pzs8sxrjxfjjc`, with the MCP entry in
    `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude\claude_desktop_config.json`
-   pointing at `C:\GITHUB\open\mcp-bridge.exe` (`docs/claude_desktop_config.json` is the merged entry).
+   pointing at `ob.exe mcp` (`docs/claude_desktop_config.json` is the merged entry; the separate
+   `mcp-bridge.exe` used at the time was later folded into `ob mcp`).
 3. **OpenCode CLI is installed:** `C:\Users\Yash\AppData\Roaming\npm\opencode.cmd`, reporting `v2.3.2`.
    The `opencode` manifest ships in the binary and its `chat.args` are `run --format json`.
 4. **Git:** no repository operations are performed for this phase.
@@ -20,7 +21,7 @@
 
 ## 2. Milestone 6.1 — Real Agent Execution Harness (complete)
 
-- **Thinker:** Claude Desktop reaches the board over stdio JSON-RPC through `mcp-bridge.exe`;
+- **Thinker:** Claude Desktop reaches the board over stdio JSON-RPC through `ob mcp`;
   `board_inbox`, `board_post` and `board_slice` remain the review surface.
 - **Doer:** OpenCode runs as a supervised child process. `POST /api/agents/run` claims the task as
   the agent, resolves its manifest, launches `opencode run --format json <prompt>`, and records the
@@ -102,9 +103,9 @@ supervisor, executed by a stub agent, streamed from its log over SSE, and comple
 ## 5. External-only checks (not blockers)
 
 - **Claude Desktop in-app review:** requires the desktop UI; the stdio bridge itself is covered by
-  `cmd/mcp-bridge/harness_test.go` and the App's config points at the built binary.
+  `cmd/ob/mcp_conformance_test.go` and the App's config points at the built binary.
 - **A real OpenCode model turn:** would spend the user's cloud model credits and is deliberately not
-  run; the executable and manifest are verified (`vb discover`), and the launch path is tested with a
+  run; the executable and manifest are verified (`ob discover`), and the launch path is tested with a
   process-level helper.
 - **Live R2/B2 upload:** needs `CLOUDFLARE_R2_*` and `OPEN_BOARD_SNAPSHOT_PASSPHRASE`; encrypted
   snapshot behavior is covered locally.

@@ -44,7 +44,7 @@ type Config struct {
 	Connectors map[string]Connector `json:"connectors"`
 }
 
-// Status is one row of `vb connector list`.
+// Status is one row of `ob connector list`.
 type Status struct {
 	Name    string   `json:"name"`
 	Command string   `json:"command"`
@@ -340,7 +340,7 @@ func (m *Manager) session(ctx context.Context, name string) (*session, error) {
 		sort.Strings(avail)
 		m.mu.Unlock()
 		if len(avail) == 0 {
-			return nil, fmt.Errorf("no connectors are configured; add one in the inspector or run: vb connector add %s <command>", name)
+			return nil, fmt.Errorf("no connectors are configured; add one in the inspector or run: ob connector add %s <command>", name)
 		}
 		return nil, fmt.Errorf("no connector named %q; configured: %s", name, strings.Join(avail, ", "))
 	}

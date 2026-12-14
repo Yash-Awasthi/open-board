@@ -253,7 +253,7 @@ func (s *Server) handleTaskRequeue(w http.ResponseWriter, r *http.Request) {
 // taskPrompt is what a supervised doer is asked to accomplish.
 func taskPrompt(t *db.Task, channel string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "You are the supervised doer for task %s (%q) on Open Agent Board channel %q, thread %q.\n",
+	fmt.Fprintf(&b, "You are the supervised doer for task %s (%q) on Open-Board channel %q, thread %q.\n",
 		t.ID, t.Title, channel, t.Thread)
 	if t.ContractInterface != "" {
 		fmt.Fprintf(&b, "Interface contract: %s\n", t.ContractInterface)
@@ -265,7 +265,7 @@ func taskPrompt(t *db.Task, channel string) string {
 		fmt.Fprintf(&b, "Depends on task: %s\n", t.DependsOn)
 	}
 	b.WriteString("Work in the current project directory. Make the change and run the relevant checks. ")
-	b.WriteString("Report progress on the board with `vb working` and `vb done` when you finish. ")
+	b.WriteString("Report progress on the board with `ob working` and `ob done` when you finish. ")
 	b.WriteString("Keep your final answer short: what changed and what you verified.")
 	return b.String()
 }
