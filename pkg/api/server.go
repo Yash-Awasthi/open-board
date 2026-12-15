@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -154,7 +156,45 @@ func (s *Server) Handler(ui http.Handler) http.Handler {
 		mux.Handle("/mcp", s.MCP)
 	}
 
-	return securityHeaders(mux)
+	return securityHeaders(localOnly(mux))
+}
+
+// localOnly keeps web pages away from the API. It has no auth because it binds to loopback, but a
+// browser on this machine can still reach loopback: a cross-site form POST needs no preflight and
+// the JSON decoder ignores Content-Type, and DNS rebinding makes any site same-origin with it. So
+// the Host must name loopback and a browser's Origin must be a local page. /mcp has its own check.
+func localOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/mcp" || strings.HasPrefix(r.URL.Path, "/mcp/") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		host := r.Host
+		if h, _, err := net.SplitHostPort(host); err == nil {
+			host = h
+		}
+		origin := r.Header.Get("Origin")
+		originOK := origin == ""
+		if u, err := url.Parse(origin); !originOK && err == nil {
+			originOK = isLoopback(u.Hostname())
+		}
+		if !isLoopback(strings.Trim(host, "[]")) || !originOK ||
+			r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+			writeJSON(w, http.StatusForbidden, map[string]string{
+				"error": "the board API only answers local clients and pages it serves",
+			})
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func isLoopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func securityHeaders(next http.Handler) http.Handler {
