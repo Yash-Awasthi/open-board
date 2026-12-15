@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"open-board/pkg/connectors"
+	"github.com/Yash-Awasthi/open-board/pkg/connectors"
 )
 
 // connectorsHandler lists, adds and removes configured connectors.

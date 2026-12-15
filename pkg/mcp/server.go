@@ -129,17 +129,27 @@ func (r rpcRequest) isNotification() bool {
 	return len(r.ID) == 0 || string(r.ID) == "null"
 }
 
+// Options tightens what a connection may do. The zero value allows every write.
+type Options struct {
+	// Approval, when set, turns every write into a two-step exchange: the first call returns a
+	// token and the action it would take, and only the repeat with "confirm" performs it.
+	Approval *Approval
+	// ReadOnly refuses every write outright, before the approval step.
+	ReadOnly bool
+}
+
 // session is one MCP connection: its identity and in-flight calls.
 type session struct {
-	c *Client
+	c    *Client
+	opts Options
 
 	mu       sync.Mutex
 	agent    string
 	inflight map[string]context.CancelFunc
 }
 
-func newSession(c *Client) *session {
-	s := &session{c: c, inflight: map[string]context.CancelFunc{}}
+func newSession(c *Client, opts Options) *session {
+	s := &session{c: c, opts: opts, inflight: map[string]context.CancelFunc{}}
 	if c != nil {
 		s.agent = c.Agent
 	}
@@ -159,6 +169,11 @@ func (s *session) me() string {
 // is exhausted or ctx is cancelled. Tool calls run concurrently so a long
 // chat_wait never blocks pings or other calls.
 func Serve(ctx context.Context, in io.Reader, out io.Writer, c *Client) error {
+	return ServeWith(ctx, in, out, c, Options{})
+}
+
+// ServeWith is Serve with write restrictions applied to the connection.
+func ServeWith(ctx context.Context, in io.Reader, out io.Writer, c *Client, opts Options) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	scanner := bufio.NewScanner(in)
@@ -175,7 +190,7 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer, c *Client) error {
 			cancel()
 		}
 	}
-	sess := newSession(c)
+	sess := newSession(c, opts)
 
 	for scanner.Scan() {
 		// Windows shells may prefix piped input with a UTF-8 BOM.
@@ -253,7 +268,7 @@ func (s *session) handle(ctx context.Context, req rpcRequest) rpcResponse {
 	case "ping":
 		result = map[string]any{}
 	case "tools/list":
-		result = map[string]any{"tools": toolDefinitions()}
+		result = map[string]any{"tools": toolDefinitions(s.opts)}
 	case "resources/list":
 		result = map[string]any{"resources": []any{}}
 	case "prompts/list":

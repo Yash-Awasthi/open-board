@@ -20,11 +20,11 @@ import (
 	"testing"
 	"time"
 
-	"open-board/pkg/api"
-	"open-board/pkg/cloud"
-	"open-board/pkg/db"
-	"open-board/pkg/slice"
-	"open-board/pkg/tasks"
+	"github.com/Yash-Awasthi/open-board/pkg/api"
+	"github.com/Yash-Awasthi/open-board/pkg/cloud"
+	"github.com/Yash-Awasthi/open-board/pkg/db"
+	"github.com/Yash-Awasthi/open-board/pkg/slice"
+	"github.com/Yash-Awasthi/open-board/pkg/tasks"
 )
 
 const (

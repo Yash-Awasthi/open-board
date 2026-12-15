@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"open-board/pkg/agents"
-	"open-board/pkg/api"
+	"github.com/Yash-Awasthi/open-board/pkg/agents"
+	"github.com/Yash-Awasthi/open-board/pkg/api"
 )
 
 // helperSupervisor installs a manifest that points back at this test binary,

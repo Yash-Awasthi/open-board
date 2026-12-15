@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"open-board/pkg/api"
+	"github.com/Yash-Awasthi/open-board/pkg/api"
 )
 
 // benchBroker starts the real handler over an in-process HTTP server. The

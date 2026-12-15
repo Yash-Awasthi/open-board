@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"strings"
 
-	"open-board/pkg/db"
+	"github.com/Yash-Awasthi/open-board/pkg/db"
 )
 
 // Manager acquires and releases path locks.

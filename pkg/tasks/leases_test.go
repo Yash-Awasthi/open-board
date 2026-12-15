@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"open-board/pkg/tasks"
+	"github.com/Yash-Awasthi/open-board/pkg/tasks"
 )
 
 func TestNormalizeLease(t *testing.T) {

@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"open-board/pkg/api"
-	"open-board/pkg/cloud"
+	"github.com/Yash-Awasthi/open-board/pkg/api"
+	"github.com/Yash-Awasthi/open-board/pkg/cloud"
 )
 
 func newBoard(t *testing.T) *httptest.Server { return newBoardWith(t, nil) }

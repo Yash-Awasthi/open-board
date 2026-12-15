@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"open-board/pkg/agents"
+	"github.com/Yash-Awasthi/open-board/pkg/agents"
 )
 
 func TestLoadMissingFileIsNoRules(t *testing.T) {

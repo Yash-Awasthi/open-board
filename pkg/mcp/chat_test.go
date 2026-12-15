@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"open-board/pkg/api"
-	"open-board/pkg/mcp"
+	"github.com/Yash-Awasthi/open-board/pkg/api"
+	"github.com/Yash-Awasthi/open-board/pkg/mcp"
 )
 
 func realBroker(t *testing.T) *httptest.Server {

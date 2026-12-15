@@ -10,7 +10,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"open-board/pkg/db"
+	"github.com/Yash-Awasthi/open-board/pkg/db"
 )
 
 func openBoard(t *testing.T) *db.DB {

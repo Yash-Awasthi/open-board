@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"open-board/pkg/mcp"
+	"github.com/Yash-Awasthi/open-board/pkg/mcp"
 )
 
 func fakeBroker(t *testing.T) *httptest.Server {

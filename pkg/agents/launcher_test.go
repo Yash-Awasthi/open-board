@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"open-board/pkg/agents"
+	"github.com/Yash-Awasthi/open-board/pkg/agents"
 )
 
 func TestEmbeddedManifestsLoadWithoutSources(t *testing.T) {

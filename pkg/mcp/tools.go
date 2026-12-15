@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"open-board/pkg/grammar"
-	"open-board/pkg/slice"
+	"github.com/Yash-Awasthi/open-board/pkg/grammar"
+	"github.com/Yash-Awasthi/open-board/pkg/slice"
 )
 
 // DefaultRoom is the thread chat tools use when none is given.
@@ -22,10 +22,17 @@ const (
 	maxWait     = 290 // seconds; the broker caps a single long-poll at 300
 )
 
-func toolDefinitions() []map[string]any {
+func toolDefinitions(opts Options) []map[string]any {
 	tool := func(name, title, description string, readOnly bool, props map[string]any, required ...string) map[string]any {
 		if required == nil {
 			required = []string{}
+		}
+		write := IsWrite(name)
+		if write && opts.Approval != nil {
+			props["confirm"] = map[string]any{
+				"type":        "string",
+				"description": "The approval token the first call returned. Omit it to be shown what the write would do.",
+			}
 		}
 		return map[string]any{
 			"name":        name,
@@ -36,7 +43,7 @@ func toolDefinitions() []map[string]any {
 				"properties": props,
 				"required":   required,
 			},
-			"annotations": map[string]any{"readOnlyHint": readOnly, "openWorldHint": false},
+			"annotations": map[string]any{"readOnlyHint": readOnly && !write, "destructiveHint": write, "openWorldHint": name == "board_connector_call"},
 		}
 	}
 	str := func(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
@@ -161,6 +168,9 @@ func (s *session) callTool(ctx context.Context, name string, raw json.RawMessage
 	c := s.c
 	if c == nil {
 		return "", fmt.Errorf("no broker configured")
+	}
+	if text, stop, err := gateWrite(name, raw, s.opts); stop {
+		return text, err
 	}
 	me := s.me()
 	q := url.Values{}

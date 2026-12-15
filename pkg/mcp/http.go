@@ -22,6 +22,8 @@ type HTTPHandler struct {
 	BaseURL string
 	Channel string
 	Token   string
+	// Options applies to every session this handler opens.
+	Options Options
 
 	mu       sync.Mutex
 	sessions map[string]*httpSession
@@ -184,7 +186,7 @@ func (h *HTTPHandler) newSession(r *http.Request) *session {
 		Agent:   SanitizeName(agent),
 		HTTP:    &http.Client{},
 	}
-	return newSession(c)
+	return newSession(c, h.Options)
 }
 
 func (h *HTTPHandler) lookup(id string) *session {

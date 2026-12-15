@@ -4,7 +4,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"open-board/pkg/api"
+	"github.com/Yash-Awasthi/open-board/pkg/api"
 )
 
 func TestJoinDoesNotRegisterItsOwnShortLivedPID(t *testing.T) {

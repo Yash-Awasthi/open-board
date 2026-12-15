@@ -12,14 +12,14 @@ import (
 	"sync"
 	"time"
 
-	"open-board/pkg/agents"
-	"open-board/pkg/cloud"
-	"open-board/pkg/connectors"
-	"open-board/pkg/db"
-	"open-board/pkg/grammar"
-	"open-board/pkg/locks"
-	"open-board/pkg/tasks"
-	"open-board/pkg/wake"
+	"github.com/Yash-Awasthi/open-board/pkg/agents"
+	"github.com/Yash-Awasthi/open-board/pkg/cloud"
+	"github.com/Yash-Awasthi/open-board/pkg/connectors"
+	"github.com/Yash-Awasthi/open-board/pkg/db"
+	"github.com/Yash-Awasthi/open-board/pkg/grammar"
+	"github.com/Yash-Awasthi/open-board/pkg/locks"
+	"github.com/Yash-Awasthi/open-board/pkg/tasks"
+	"github.com/Yash-Awasthi/open-board/pkg/wake"
 )
 
 // Version is the broker's protocol version, reported by /api/health.

@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"open-board/pkg/db"
+	"github.com/Yash-Awasthi/open-board/pkg/db"
 )
 
 // Config is everything a snapshot upload needs.

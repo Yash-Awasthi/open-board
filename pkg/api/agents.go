@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"open-board/pkg/agents"
-	"open-board/pkg/db"
-	"open-board/pkg/tasks"
+	"github.com/Yash-Awasthi/open-board/pkg/agents"
+	"github.com/Yash-Awasthi/open-board/pkg/db"
+	"github.com/Yash-Awasthi/open-board/pkg/tasks"
 )
 
 // supervisedLease is generous: a real coding turn can take many minutes.

@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"strings"
 
-	"open-board/pkg/connectors"
+	"github.com/Yash-Awasthi/open-board/pkg/connectors"
 )
 
 func printConnectorUsage() {

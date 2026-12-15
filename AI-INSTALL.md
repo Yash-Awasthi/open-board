@@ -28,7 +28,7 @@ in the background, `ob down` stops it. Nothing runs at login.
 
 Check two files: read the first line of `go.mod`, and confirm `cmd/ob/main.go` exists.
 
-Expect: `go.mod` starts with `module open-board`, and `cmd/ob/main.go` exists. If not, you are
+Expect: `go.mod` starts with `module github.com/Yash-Awasthi/open-board`, and `cmd/ob/main.go` exists. If not, you are
 in the wrong folder: **ASK** "Where is the Open-Board repository on this machine?"
 
 Find the operating system and shell. Windows uses `ob.exe` and PowerShell; macOS and Linux use

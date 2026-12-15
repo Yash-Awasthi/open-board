@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"open-board/pkg/db"
-	"open-board/pkg/locks"
+	"github.com/Yash-Awasthi/open-board/pkg/db"
+	"github.com/Yash-Awasthi/open-board/pkg/locks"
 )
 
 func newManager(t *testing.T) *locks.Manager {

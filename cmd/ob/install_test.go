@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"open-board/pkg/install"
+	"github.com/Yash-Awasthi/open-board/pkg/install"
 )
 
 // homeEnv is a fake machine whose detected clients are exactly the ones whose

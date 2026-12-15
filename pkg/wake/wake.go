@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"open-board/pkg/agents"
+	"github.com/Yash-Awasthi/open-board/pkg/agents"
 )
 
 // DefaultCooldown stops a chatty thread from spawning an agent on every line.

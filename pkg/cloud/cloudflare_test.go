@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"open-board/pkg/db"
+	"github.com/Yash-Awasthi/open-board/pkg/db"
 )
 
 const testPassphrase = "correct horse battery staple"

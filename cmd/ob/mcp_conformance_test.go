@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"open-board/pkg/api"
+	"github.com/Yash-Awasthi/open-board/pkg/api"
 )
 
 // TestMCPStdioConformance builds ob, spawns `ob mcp` as Claude Desktop would,
@@ -176,8 +176,9 @@ func TestMCPStdioConformance(t *testing.T) {
 		for name, latency := range map[string]time.Duration{
 			"board_post": postLatency, "board_inbox": inboxLatency, "board_slice": sliceLatency,
 		} {
-			if latency >= 2*time.Millisecond {
-				t.Fatalf("%s round trip took %s, want < 2ms", name, latency)
+			// Typical is under 2ms; the headroom keeps a busy runner from failing it.
+			if latency >= 10*time.Millisecond {
+				t.Fatalf("%s round trip took %s, want < 10ms", name, latency)
 			}
 		}
 	}

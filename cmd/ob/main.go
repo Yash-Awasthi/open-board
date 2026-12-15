@@ -23,19 +23,19 @@ import (
 	"syscall"
 	"time"
 
-	"open-board/pkg/agents"
-	"open-board/pkg/api"
-	"open-board/pkg/cloud"
-	"open-board/pkg/connectors"
-	"open-board/pkg/db"
-	"open-board/pkg/grammar"
-	"open-board/pkg/install"
-	"open-board/pkg/logfile"
-	"open-board/pkg/mcp"
-	"open-board/pkg/slice"
-	"open-board/pkg/tasks"
-	"open-board/pkg/wake"
-	"open-board/web"
+	"github.com/Yash-Awasthi/open-board/pkg/agents"
+	"github.com/Yash-Awasthi/open-board/pkg/api"
+	"github.com/Yash-Awasthi/open-board/pkg/cloud"
+	"github.com/Yash-Awasthi/open-board/pkg/connectors"
+	"github.com/Yash-Awasthi/open-board/pkg/db"
+	"github.com/Yash-Awasthi/open-board/pkg/grammar"
+	"github.com/Yash-Awasthi/open-board/pkg/install"
+	"github.com/Yash-Awasthi/open-board/pkg/logfile"
+	"github.com/Yash-Awasthi/open-board/pkg/mcp"
+	"github.com/Yash-Awasthi/open-board/pkg/slice"
+	"github.com/Yash-Awasthi/open-board/pkg/tasks"
+	"github.com/Yash-Awasthi/open-board/pkg/wake"
+	"github.com/Yash-Awasthi/open-board/web"
 )
 
 const version = "1.0.0"
@@ -351,6 +351,8 @@ func cmdServe(g global, args []string) int {
 	connectorsPath := fs.String("connectors", "", "connectors file (default <dir>/connectors.json)")
 	mcpToken := fs.String("mcp-token", os.Getenv("OB_MCP_TOKEN"), "bearer token required on /mcp (env OB_MCP_TOKEN)")
 	publicPort := fs.Int("mcp-public-port", 0, "extra listener serving only /mcp, token required, for tunnels (0 = off)")
+	publicApprove := fs.Bool("mcp-public-approve", os.Getenv("OB_MCP_PUBLIC_APPROVE") == "1", "public /mcp: every write needs a single-use confirm token (env OB_MCP_PUBLIC_APPROVE=1)")
+	publicReadOnly := fs.Bool("mcp-public-read-only", os.Getenv("OB_MCP_PUBLIC_READ_ONLY") == "1", "public /mcp: refuse every write (env OB_MCP_PUBLIC_READ_ONLY=1)")
 	pos, ok := parse(fs, args)
 	if !ok {
 		return 2
@@ -499,7 +501,11 @@ func cmdServe(g global, args []string) int {
 			return fail(err)
 		}
 		mux := http.NewServeMux()
-		public := &mcp.HTTPHandler{BaseURL: "http://" + addr, Channel: *channel, Token: token}
+		public := &mcp.HTTPHandler{BaseURL: "http://" + addr, Channel: *channel, Token: token,
+			Options: mcp.Options{ReadOnly: *publicReadOnly}}
+		if *publicApprove {
+			public.Options.Approval = mcp.NewApproval(5 * time.Minute)
+		}
 		mux.Handle("/mcp", public)
 		mux.Handle("/mcp/", public)
 		publicSrv = &http.Server{
@@ -1226,6 +1232,8 @@ func publicToken(dir, explicit string) (string, error) {
 func cmdMCP(g global, args []string) int {
 	fs := newFlags("mcp")
 	as := fs.String("as", "", "board name for this client (default $OB_AGENT, else the MCP client's name)")
+	approve := fs.Bool("approve", os.Getenv("OB_MCP_APPROVE") == "1", "make every write a two-step call confirmed with a single-use token ($OB_MCP_APPROVE=1)")
+	readOnly := fs.Bool("read-only", os.Getenv("OB_MCP_READ_ONLY") == "1", "refuse every write ($OB_MCP_READ_ONLY=1)")
 	pos, ok := parse(fs, args)
 	if !ok {
 		return 2
@@ -1240,7 +1248,11 @@ func cmdMCP(g global, args []string) int {
 		client.Agent = mcp.SanitizeName(*as)
 	}
 	client.PID = os.Getpid()
-	if err := mcp.Serve(ctx, os.Stdin, os.Stdout, client); err != nil && !errors.Is(err, context.Canceled) {
+	opts := mcp.Options{ReadOnly: *readOnly}
+	if *approve {
+		opts.Approval = mcp.NewApproval(5 * time.Minute)
+	}
+	if err := mcp.ServeWith(ctx, os.Stdin, os.Stdout, client, opts); err != nil && !errors.Is(err, context.Canceled) {
 		return fail(err)
 	}
 	return 0

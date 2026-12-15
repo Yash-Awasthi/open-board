@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"open-board/pkg/agents"
+	"github.com/Yash-Awasthi/open-board/pkg/agents"
 )
 
 // upState records what `ob up` started so `ob down` stops exactly that.
@@ -107,6 +107,8 @@ func cmdUp(g global, args []string) int {
 	tunnel := fs.String("tunnel", envOr("OB_TUNNEL", "none"), "none, quick (random trycloudflare.com URL), named (cloudflare) or ngrok (env OB_TUNNEL)")
 	name := fs.String("tunnel-name", "open-board", "named tunnel to run")
 	hostname := fs.String("hostname", os.Getenv("OB_TUNNEL_HOST"), "fixed public hostname for named or ngrok (env OB_TUNNEL_HOST)")
+	publicApprove := fs.Bool("public-approve", os.Getenv("OB_MCP_PUBLIC_APPROVE") == "1", "public /mcp: every write needs a single-use confirm token (env OB_MCP_PUBLIC_APPROVE=1)")
+	publicReadOnly := fs.Bool("public-read-only", os.Getenv("OB_MCP_PUBLIC_READ_ONLY") == "1", "public /mcp: refuse every write (env OB_MCP_PUBLIC_READ_ONLY=1)")
 	pos, ok := parse(fs, args)
 	if !ok {
 		return 2
@@ -140,8 +142,11 @@ func cmdUp(g global, args []string) int {
 		if err != nil {
 			return fail(err)
 		}
-		pid, err := startDetached(exe, []string{"serve", "--port", fmt.Sprint(*port), "--dir", abs,
-			"--channel", g.channel, "--mcp-public-port", fmt.Sprint(*publicPort)}, filepath.Join(abs, "serve.log"))
+		serveArgs := []string{"serve", "--port", fmt.Sprint(*port), "--dir", abs,
+			"--channel", g.channel, "--mcp-public-port", fmt.Sprint(*publicPort),
+			fmt.Sprintf("--mcp-public-approve=%t", *publicApprove),
+			fmt.Sprintf("--mcp-public-read-only=%t", *publicReadOnly)}
+		pid, err := startDetached(exe, serveArgs, filepath.Join(abs, "serve.log"))
 		if err != nil {
 			return fail(fmt.Errorf("start broker: %w", err))
 		}

@@ -1,4 +1,4 @@
-module open-board
+module github.com/Yash-Awasthi/open-board
 
 go 1.27.0
 
